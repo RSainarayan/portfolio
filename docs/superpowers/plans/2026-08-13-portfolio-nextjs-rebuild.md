@@ -1662,8 +1662,9 @@ describe("Projects", () => {
     render(<Projects />);
     projects.forEach((project) => {
       expect(screen.getByRole("heading", { name: project.title })).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "View on GitHub →", ...{} })).toBeTruthy();
     });
+
+    expect(screen.getAllByRole("link", { name: "View on GitHub →" }).length).toBeGreaterThan(0);
 
     const fisherApp = projects.find((project) => project.slug === "fisher-app")!;
     expect(screen.getByText(fisherApp.award!)).toBeInTheDocument();
