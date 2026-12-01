@@ -1,29 +1,23 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-space-grotesk",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "Sainarayan Rajasekaran — Software Engineer",
-  description:
-    "Portfolio of Sainarayan Rajasekaran, a full-stack software engineer and Certified Ethical Hacker open to internship and graduate opportunities from 2026.",
+  title: "Sainarayan Rajasekaran",
+  description: "Portfolio of Sainarayan Rajasekaran.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${spaceGrotesk.variable} ${jetbrainsMono.variable}`}>
-      <body className="bg-canvas font-sans text-ink antialiased">{children}</body>
+    <html lang="en-AU">
+      <body className="bg-canvas font-sans text-ink antialiased">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-accent focus:px-4 focus:py-2 focus:text-canvas"
+        >
+          Skip to content
+        </a>
+        {children}
+      </body>
     </html>
   );
 }

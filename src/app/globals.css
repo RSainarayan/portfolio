@@ -7,8 +7,20 @@
   --color-ink-muted: #9ca3af;
   --color-accent: #22d3ee;
   --color-line: #ffffff1f;
-  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* Light theme: accent #0e7490 on #fafafa is about 5.2:1 */
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-canvas: #fafafa;
+    --color-surface: #ffffff;
+    --color-ink: #111827;
+    --color-ink-muted: #4b5563;
+    --color-accent: #0e7490;
+    --color-line: #0000001f;
+  }
 }
 
 html {
@@ -20,7 +32,15 @@ body {
   color: var(--color-ink);
 }
 
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
