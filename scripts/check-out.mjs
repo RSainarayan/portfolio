@@ -2,8 +2,8 @@ import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 const root = new URL("../out", import.meta.url).pathname;
-const pattern = /0459\s?073\s?324/;
-const textExt = /\.(html|txt|xml|json|js|css|map|svg|webmanifest)$/i;
+const pattern = /0459\s?073\s?324|(?:\+?61)\s?459\s?073\s?324/;
+const binaryExt = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf)$/i;
 
 if (!existsSync(root)) {
   console.error("check-out: out/ not found; run npm run build first");
@@ -16,7 +16,7 @@ let scanned = 0;
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p);
-    else if (textExt.test(name)) {
+    else if (!binaryExt.test(name)) {
       scanned++;
       if (pattern.test(readFileSync(p, "utf8"))) hits.push(p);
     }

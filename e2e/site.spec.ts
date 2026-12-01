@@ -63,8 +63,8 @@ for (const scheme of ["dark", "light"] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme });
     test("axe wcag2a/wcag2aa has no violations", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" }); // animations are disabled under reduced motion
       await page.goto("./", { waitUntil: "networkidle" });
-      await page.waitForTimeout(1500); // let entrance animations finish
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(
         results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),

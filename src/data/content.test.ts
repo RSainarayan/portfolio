@@ -10,7 +10,7 @@ const all = { profile, experience, aiWork, projects, skills, degrees, certificat
 
 describe("content privacy guards", () => {
   const json = JSON.stringify(all);
-  it.each([/0459\s?073\s?324/, /0459073324/, /Digital Power Links/i, /Accenture/i, /internship/i])(
+  it.each([/0459\s?073\s?324/, /0459073324/, /(?:\+?61)\s?459\s?073\s?324/, /Digital Power Links/i, /Accenture/i, /internship/i])(
     "does not contain %s",
     (re) => {
       expect(json).not.toMatch(re);
