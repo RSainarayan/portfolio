@@ -1,5 +1,6 @@
 import { Sidebar } from "@/components/ui/Sidebar";
 import { TopBar } from "@/components/ui/TopBar";
+import { CommandMenu, CommandMenuTrigger } from "@/components/ui/CommandMenu";
 import { About } from "@/components/sections/About";
 import { AiWork } from "@/components/sections/AiWork";
 import { Experience } from "@/components/sections/Experience";
@@ -13,8 +14,13 @@ import { Footer } from "@/components/sections/Footer";
 export default function Home() {
   return (
     <div className="mx-auto max-w-6xl px-6 lg:flex lg:gap-16">
-      <TopBar />
-      <Sidebar />
+      <CommandMenu />
+      <TopBar>
+        <CommandMenuTrigger />
+      </TopBar>
+      <Sidebar>
+        <CommandMenuTrigger />
+      </Sidebar>
       <div className="min-w-0 lg:w-[60%]">
         <main id="main" className="lg:py-16">
           <About />
