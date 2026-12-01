@@ -133,4 +133,38 @@ describe("CommandMenu", () => {
     });
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
+  it("prevents Tab and Shift+Tab from leaving the dialog", () => {
+    setup();
+    openViaKey();
+    const input = screen.getByRole("combobox");
+    expect(fireEvent.keyDown(input, { key: "Tab" })).toBe(false);
+    expect(fireEvent.keyDown(input, { key: "Tab", shiftKey: true })).toBe(false);
+    (document.activeElement as HTMLElement).blur();
+    expect(fireEvent.keyDown(document.body, { key: "Tab" })).toBe(false);
+    expect(input).toHaveFocus();
+  });
+  it("Escape still closes after mousedown on non-input dialog areas", () => {
+    setup();
+    const trigger = screen.getByRole("button", { name: "Open quick menu" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "zzz" } });
+    expect(fireEvent.mouseDown(screen.getByText(/No results/))).toBe(false);
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+  it("ignores Enter during IME composition", () => {
+    setup();
+    openViaKey();
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter", isComposing: true });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+  it("ignores Ctrl+K during IME composition", () => {
+    setup();
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true, isComposing: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

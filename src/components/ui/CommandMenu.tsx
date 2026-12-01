@@ -14,16 +14,16 @@ function useMounted() {
 }
 
 export function CommandMenuTrigger() {
-  const mounted = useMounted();
-  const [isMac, setIsMac] = useState(false);
+  const [isMac, setIsMac] = useState<boolean | null>(null);
   useEffect(() => {
     setIsMac(/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent));
   }, []);
-  if (!mounted) return null;
+  if (isMac === null) return null;
   return (
     <button
       type="button"
       aria-label="Open quick menu"
+      aria-keyshortcuts="Meta+K Control+K"
       onClick={() => window.dispatchEvent(new CustomEvent(OPEN_EVENT))}
       className="inline-flex h-9 items-center rounded-full border border-line px-3 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
     >
@@ -41,6 +41,7 @@ export function CommandMenu() {
   const returnFocus = useRef<HTMLElement | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   const listId = useId();
   const titleId = useId();
 
@@ -59,11 +60,12 @@ export function CommandMenu() {
     setOpen(false);
     const el = returnFocus.current;
     returnFocus.current = null;
-    el?.focus();
+    el?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (open) close();
@@ -87,6 +89,13 @@ export function CommandMenu() {
     return () => {
       document.body.style.overflow = prev;
     };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => keyRef.current(e);
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
   }, [open]);
 
   if (!mounted || !open) return null;
@@ -116,7 +125,8 @@ export function CommandMenu() {
     }
   };
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === "Escape") {
       e.preventDefault();
       close();
@@ -135,15 +145,21 @@ export function CommandMenu() {
       if (!f || f.length === 0) return;
       const first = f[0];
       const last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const cur = document.activeElement as HTMLElement | null;
+      if (!cur || !dialogRef.current?.contains(cur)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && cur === first) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && cur === last) {
         e.preventDefault();
         first.focus();
       }
     }
   };
+
+  keyRef.current = onKeyDown;
 
   const activeId = results[active] ? `${listId}-${results[active].id}` : undefined;
 
@@ -160,7 +176,9 @@ export function CommandMenu() {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onKeyDown={onKeyDown}
+        onMouseDown={(e) => {
+          if (e.target !== inputRef.current) e.preventDefault();
+        }}
         className="w-full max-w-lg overflow-hidden rounded-xl border border-line bg-surface text-ink shadow-2xl"
       >
         <h2 id={titleId} className="sr-only">
@@ -189,7 +207,7 @@ export function CommandMenu() {
               id={`${listId}-${c.id}`}
               role="option"
               aria-selected={i === active}
-              onMouseMove={() => setActive(i)}
+              onMouseEnter={() => setActive(i)}
               onClick={() => run(c)}
               className={`cursor-pointer rounded-md px-3 py-2 text-sm ${
                 i === active ? "bg-accent text-canvas" : "text-ink"
