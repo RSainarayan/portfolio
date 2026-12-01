@@ -11,9 +11,24 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
+:root {
+  color-scheme: dark;
+}
+
 /* Light theme: accent #0e7490 on #fafafa is about 5.2:1 */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-canvas: #fafafa;
+  --color-surface: #ffffff;
+  --color-ink: #111827;
+  --color-ink-muted: #4b5563;
+  --color-accent: #0e7490;
+  --color-line: #0000001f;
+}
+
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
     --color-canvas: #fafafa;
     --color-surface: #ffffff;
     --color-ink: #111827;
@@ -52,11 +67,9 @@ body {
 
 @keyframes hero-in {
   from {
-    opacity: 0;
     transform: translateY(8px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
