@@ -8,7 +8,7 @@ describe("metadata", () => {
   it("has title, description, base URL and og url", () => {
     expect(metadata.title).toBe("Sainarayan Rajasekaran — AI Developer & Full-Stack Software Engineer");
     expect(String(metadata.description)).toContain("contract roles");
-    expect(metadata.metadataBase).toEqual(new URL(new URL(SITE_URL).origin));
+    expect(metadata.metadataBase).toEqual(new URL("https://rsainarayan.github.io/"));
     expect(metadata.openGraph?.url).toBe(SITE_URL);
     expect((metadata.twitter as { card?: string }).card).toBe("summary_large_image");
   });
