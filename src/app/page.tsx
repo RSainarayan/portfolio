@@ -9,11 +9,13 @@ import { Skills } from "@/components/sections/Skills";
 import { Education } from "@/components/sections/Education";
 import { BuiltWith } from "@/components/sections/BuiltWith";
 import { Contact } from "@/components/sections/Contact";
+import { CursorGlow } from "@/components/ui/CursorGlow";
 import { Footer } from "@/components/sections/Footer";
 
 export default function Home() {
   return (
     <div className="mx-auto max-w-6xl px-6 lg:flex lg:gap-16">
+      <CursorGlow />
       <CommandMenu />
       <TopBar>
         <CommandMenuTrigger />

@@ -62,4 +62,27 @@ describe("useActiveSection", () => {
     });
     expect(screen.getByTestId("active")).toHaveTextContent("about");
   });
+
+  it("returns the last id when scrolled to the bottom of the page", () => {
+    const set = (k: string, v: number) => Object.defineProperty(window, k, { value: v, configurable: true });
+    const orig = { h: window.innerHeight, y: window.scrollY, sh: document.documentElement.scrollHeight };
+    set("innerHeight", 600);
+    set("scrollY", 1400);
+    Object.defineProperty(document.documentElement, "scrollHeight", { value: 2000, configurable: true });
+    try {
+      render(<Probe ids={["about", "experience"]} />);
+      act(() => {
+        callback([{ target: document.getElementById("about")!, isIntersecting: true }]);
+      });
+      expect(screen.getByTestId("active")).toHaveTextContent("about");
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+      expect(screen.getByTestId("active")).toHaveTextContent("experience");
+    } finally {
+      set("innerHeight", orig.h);
+      set("scrollY", orig.y);
+      Object.defineProperty(document.documentElement, "scrollHeight", { value: orig.sh, configurable: true });
+    }
+  });
 });

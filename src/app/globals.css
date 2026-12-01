@@ -65,15 +65,31 @@ body {
   }
 }
 
-@keyframes hero-in {
-  from {
-    transform: translateY(8px);
-  }
-  to {
-    transform: none;
-  }
+/* Cursor glow: sits behind content (-z-10), accent at <=12% opacity. */
+.cursor-glow {
+  background: radial-gradient(
+    600px circle at var(--glow-x, 50%) var(--glow-y, 30%),
+    color-mix(in srgb, var(--color-accent) 12%, transparent),
+    transparent 70%
+  );
 }
 
-.hero-in {
-  animation: hero-in 0.6s ease-out both;
+/* Hover / focus-within polish for cards and experience rows. */
+.lift {
+  transition:
+    background-color 200ms,
+    border-color 200ms,
+    transform 200ms;
+}
+.lift:hover,
+.lift:focus-within {
+  background-color: var(--color-surface);
+  border-color: color-mix(in srgb, var(--color-accent) 50%, transparent);
+  transform: translateY(-2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lift:hover,
+  .lift:focus-within {
+    transform: none;
+  }
 }

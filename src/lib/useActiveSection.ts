@@ -15,11 +15,22 @@ export function useActiveSection(ids: string[]): string | null {
       },
       { rootMargin: "-40% 0px -55% 0px" },
     );
-    for (const id of key.split("|")) {
+    const ids = key.split("|");
+    for (const id of ids) {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     }
-    return () => observer.disconnect();
+    // The last section can be too short to reach the spy band; pin it at page bottom.
+    const onScroll = () => {
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+        setActive(ids[ids.length - 1]);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [key]);
 
   return active;
