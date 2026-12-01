@@ -19,6 +19,11 @@ describe("content privacy guards", () => {
 });
 
 describe("content facts", () => {
+  it("pitch is verbatim", () => {
+    expect(profile.pitch).toBe(
+      "Technical lead at Egtrade since February 2024. I build multi-agent AI workflows with LangGraph, RAG and MCP that run in production — and the Java, TypeScript and Python services behind them.",
+    );
+  });
   it("availability", () => {
     expect(profile.availability).toBe("Open to contract roles");
   });

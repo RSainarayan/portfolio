@@ -9,4 +9,12 @@ describe("Home page", () => {
     expect(ids).toEqual(["about", "ai-work", "experience", "projects", "skills", "education", "built-with", "contact"]);
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
+
+  it("puts contact inside main and keeps the footer copyright-only", () => {
+    const { container } = render(<Home />);
+    expect(container.querySelector("main#main #contact")).not.toBeNull();
+    const footer = container.querySelector("footer")!;
+    expect(footer.querySelector("a")).toBeNull();
+    expect(footer.textContent).toContain(`© ${new Date().getFullYear()}`);
+  });
 });

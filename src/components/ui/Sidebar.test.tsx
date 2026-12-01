@@ -1,0 +1,51 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { Sidebar } from "./Sidebar";
+import { TopBar } from "./TopBar";
+import { profile } from "@/data/profile";
+import { navItems } from "@/lib/site";
+
+describe("Sidebar", () => {
+  it("renders identity, availability and links", () => {
+    const { container } = render(<Sidebar />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1, name: "Sainarayan Rajasekaran" })).toBeInTheDocument();
+    expect(screen.getByText(profile.headline)).toBeInTheDocument();
+    expect(screen.getByText(profile.pitch)).toBeInTheDocument();
+    expect(screen.getByText("Open to contract roles")).toBeInTheDocument();
+    expect(screen.getByText("Melbourne, VIC · Open to relocation")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /LinkedIn/ })).toHaveAttribute("href", profile.links.linkedin);
+    expect(screen.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", profile.links.github);
+    expect(container.textContent).not.toMatch(/0459/);
+  });
+
+  it("has one nav link per nav item", () => {
+    render(<Sidebar />);
+    const nav = screen.getByRole("navigation", { name: "Sections" });
+    const links = within(nav).getAllByRole("link");
+    expect(links).toHaveLength(navItems.length);
+    navItems.forEach((item, i) => expect(links[i]).toHaveAttribute("href", `#${item.id}`));
+  });
+
+  it("renders children after the nav", () => {
+    render(
+      <Sidebar>
+        <button>slot</button>
+      </Sidebar>,
+    );
+    expect(screen.getByRole("button", { name: "slot" })).toBeInTheDocument();
+  });
+});
+
+describe("TopBar", () => {
+  it("has a horizontal section nav and children", () => {
+    render(
+      <TopBar>
+        <button>slot</button>
+      </TopBar>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Sections" });
+    expect(within(nav).getAllByRole("link")).toHaveLength(navItems.length);
+    expect(screen.getByRole("button", { name: "slot" })).toBeInTheDocument();
+  });
+});

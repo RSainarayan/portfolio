@@ -7,6 +7,8 @@ import { Skills } from "./Skills";
 import { Education } from "./Education";
 import { BuiltWith } from "./BuiltWith";
 import { Footer } from "./Footer";
+import { Contact } from "./Contact";
+import { About } from "./About";
 import { aiWork } from "@/data/aiWork";
 import { experience } from "@/data/experience";
 import { skills } from "@/data/skills";
@@ -85,14 +87,29 @@ describe("BuiltWith", () => {
   });
 });
 
-describe("Footer", () => {
-  it("has contact links and the year", () => {
-    const { container } = render(<Footer />);
+describe("Contact", () => {
+  it("has contact links", () => {
+    const { container } = render(<Contact />);
     expect(container.querySelector("#contact")).not.toBeNull();
     expect(screen.getByRole("link", { name: /Email/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /LinkedIn/ })).toHaveAttribute("href", profile.links.linkedin);
     expect(screen.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", profile.links.github);
+    expect(container.textContent).not.toMatch(/0459/);
+  });
+});
+
+describe("About", () => {
+  it("renders all paragraphs", () => {
+    render(<About />);
+    for (const p of profile.about) expect(screen.getByText(p)).toBeInTheDocument();
+  });
+});
+
+describe("Footer", () => {
+  it("is copyright only", () => {
+    const { container } = render(<Footer />);
     expect(container.textContent).toContain(`© ${new Date().getFullYear()}`);
+    expect(container.querySelector("a")).toBeNull();
     expect(container.textContent).not.toMatch(/0459/);
   });
 });
