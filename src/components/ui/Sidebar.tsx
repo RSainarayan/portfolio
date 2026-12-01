@@ -7,7 +7,7 @@ import { ContactLinks } from "@/components/ui/ContactLinks";
 
 export function Sidebar({ children }: { children?: ReactNode }) {
   return (
-    <header className="py-12 text-left lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto lg:w-[40%] lg:shrink-0 lg:flex-col lg:justify-between lg:py-24">
+    <header className="py-12 text-left lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto lg:-ml-1.5 lg:w-[40%] lg:shrink-0 lg:flex-col lg:justify-between lg:px-1.5 lg:py-24">
       <div className="flex flex-col gap-6">
         <div>
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{profile.name}</h1>
@@ -22,7 +22,7 @@ export function Sidebar({ children }: { children?: ReactNode }) {
           <SectionNav orientation="vertical" />
         </div>
         <div className="flex items-center gap-3">
-          {children}
+          <div className="hidden lg:block">{children}</div>
           <div className="hidden lg:block">
             <ThemeToggle />
           </div>

@@ -72,3 +72,153 @@ for (const scheme of ["dark", "light"] as const) {
     });
   });
 }
+
+// ---------- interactions ----------
+
+const isDesktop = (info: { project: { name: string } }) => info.project.name === "desktop";
+const theme = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+const toggle = (page: import("@playwright/test").Page) =>
+  page.getByRole("button", { name: /^Switch to (light|dark) theme$/ }).locator("visible=true").first();
+const trigger = (page: import("@playwright/test").Page) =>
+  page.getByRole("button", { name: "Open quick menu" }).locator("visible=true");
+
+test.describe("theme toggle", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("switches data-theme and survives reload", async ({ page }) => {
+    await page.goto("./");
+    await expect(toggle(page)).toHaveAttribute("aria-label", "Switch to light theme");
+    await toggle(page).click();
+    await expect.poll(() => theme(page)).toBe("light");
+    await expect(toggle(page)).toHaveAttribute("aria-label", "Switch to dark theme");
+    await page.reload();
+    expect(await theme(page)).toBe("light");
+    await toggle(page).click();
+    await expect.poll(() => theme(page)).toBe("dark");
+  });
+
+  test("still switches when localStorage throws", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "localStorage", {
+        get() {
+          throw new Error("blocked");
+        },
+      });
+    });
+    await page.goto("./");
+    await toggle(page).click();
+    await expect.poll(() => theme(page)).toBe("light");
+  });
+});
+
+test.describe("quick menu", () => {
+  test("Ctrl+K opens, navigates to a section, Escape restores focus", async ({ page }) => {
+    await page.goto("./");
+    await expect(trigger(page)).toHaveCount(1);
+    await trigger(page).focus();
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
+    const input = dialog.getByRole("combobox");
+    await expect(input).toBeFocused();
+    await expect(dialog.getByRole("option").first()).toBeVisible();
+
+    await input.fill("experience");
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    const heading = page.locator("#experience-heading");
+    await expect
+      .poll(async () => (await heading.boundingBox())?.y ?? -1, { timeout: 5000 })
+      .toBeGreaterThanOrEqual(0);
+    await expect
+      .poll(async () => (await heading.boundingBox())?.y ?? 9999, { timeout: 5000 })
+      .toBeLessThanOrEqual(200);
+
+    await trigger(page).focus();
+    await page.keyboard.press("Control+k");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger(page)).toBeFocused();
+  });
+});
+
+test("sidebar h1 stays visible after scrolling to #contact (desktop)", async ({ page }, info) => {
+  test.skip(!isDesktop(info), "desktop only");
+  await page.goto("./");
+  await page.locator("#contact").scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator("h1")).toBeInViewport();
+});
+
+test("scroll-spy marks the section in view with aria-current", async ({ page }) => {
+  await page.goto("./");
+  await page.evaluate(() => document.getElementById("projects")!.scrollIntoView());
+  const link = page.locator("nav[aria-label='Sections'] a[href='#projects']").locator("visible=true");
+  await expect(link).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("nav[aria-label='Sections'] a[aria-current='true']").locator("visible=true")).toHaveCount(1);
+});
+
+test("top bar link scroll lands below the sticky bar (mobile)", async ({ page }, info) => {
+  test.skip(isDesktop(info), "mobile only");
+  await page.goto("./");
+  const bar = page.locator("div.sticky").filter({ has: page.locator("nav[aria-label='Sections']") });
+  const barH = (await bar.boundingBox())!.height;
+  await page.locator("nav[aria-label='Sections'] a[href='#experience']").locator("visible=true").click();
+  const heading = page.locator("#experience-heading");
+  await expect
+    .poll(async () => (await heading.boundingBox())?.y ?? -1, { timeout: 5000 })
+    .toBeGreaterThanOrEqual(barH);
+  const { sw, cw } = await page.evaluate(() => ({
+    sw: document.documentElement.scrollWidth,
+    cw: document.documentElement.clientWidth,
+  }));
+  expect(sw).toBeLessThanOrEqual(cw);
+});
+
+test("focused sidebar nav link outline is not clipped (desktop)", async ({ page }, info) => {
+  test.skip(!isDesktop(info), "desktop only");
+  await page.goto("./");
+  const link = page.locator("header nav[aria-label='Sections'] a").first();
+  await link.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  const r = await link.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    let p = el.parentElement;
+    while (p && getComputedStyle(p).overflowY === "visible") p = p.parentElement;
+    const c = p!.getBoundingClientRect();
+    return { l: b.left - 4, r: b.right + 4, cl: c.left, cr: c.left + p!.clientWidth };
+  });
+  expect(r.l).toBeGreaterThanOrEqual(r.cl);
+  expect(r.r).toBeLessThanOrEqual(r.cr);
+});
+
+for (const scheme of ["dark", "light"] as const) {
+  test.describe(`${scheme} theme with quick menu open`, () => {
+    test.use({ colorScheme: scheme });
+    test("axe wcag2a/wcag2aa has no violations", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("./", { waitUntil: "networkidle" });
+      await trigger(page).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(
+        results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
+      ).toEqual([]);
+    });
+  });
+}
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("content and nav anchors render, no quick menu button", async ({ page }) => {
+    await page.goto("./");
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open quick menu" })).toHaveCount(0);
+    expect(await page.locator("nav[aria-label='Sections'] a[href^='#']").count()).toBeGreaterThan(0);
+  });
+});
