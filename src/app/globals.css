@@ -49,3 +49,18 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-in {
+  animation: hero-in 0.6s ease-out both;
+}
