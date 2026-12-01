@@ -1,9 +1,26 @@
 import type { Metadata } from "next";
+import { profile } from "@/data/profile";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
+const TITLE = `${profile.name} — ${profile.headline}`;
+const DESCRIPTION = `${profile.name}: AI developer and full-stack software engineer building agentic AI, RAG and production web systems. ${profile.availability}.`;
+
 export const metadata: Metadata = {
-  title: "Sainarayan Rajasekaran",
-  description: "Portfolio of Sainarayan Rajasekaran.",
+  title: TITLE,
+  description: DESCRIPTION,
+  // Origin only: Next prepends basePath (/portfolio on Pages) to the file-based
+  // OG image route itself, so a path here would double it (/portfolio/portfolio/...).
+  metadataBase: new URL(new URL(SITE_URL).origin),
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    url: SITE_URL,
+    siteName: profile.name,
+    type: "website",
+    locale: "en_AU",
+  },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
