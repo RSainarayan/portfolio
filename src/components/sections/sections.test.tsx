@@ -53,6 +53,7 @@ describe("Projects", () => {
     expect(within(fisher).queryAllByRole("link")).toHaveLength(0);
     const redback = screen.getByRole("heading", { name: "Redback Operations" }).closest("article")!;
     expect(within(redback).queryAllByRole("link")).toHaveLength(0);
+    expect(within(redback).queryByText("Garmin smartwatch")).toBeNull();
     const pf = screen.getByRole("heading", { name: "This portfolio" }).closest("article")!;
     const link = within(pf).getByRole("link");
     expect(link).toHaveAttribute("href", "https://github.com/RSainarayan/portfolio");
@@ -75,7 +76,10 @@ describe("Education", () => {
   it("renders credentials with expected and renewal notes", () => {
     render(<Education />);
     for (const c of [...degrees, ...certifications, ...awards]) {
-      expect(screen.getByText(c.title)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 4, name: c.title })).toBeInTheDocument();
+    }
+    for (const g of ["Education", "Certifications", "Awards"]) {
+      expect(screen.getByRole("heading", { level: 3, name: g })).toBeInTheDocument();
     }
     expect(screen.getByText(/\(expected\)/)).toBeInTheDocument();
     expect(screen.getByText("Renewal in progress")).toBeInTheDocument();
@@ -88,6 +92,7 @@ describe("BuiltWith", () => {
     const t = container.textContent ?? "";
     for (const r of ["content", "frontend", "QA", "fact-check and security", "deployment"]) expect(t).toContain(r);
     expect(t).toContain("The site itself is static and runs no AI.");
+    expect(t).toContain("content (written only from my CV and my own confirmations)");
     expect(container.querySelector("section")).toHaveAttribute("id", "built-with");
   });
 });

@@ -9,6 +9,8 @@
 //      by newlines or "||"; or, when that is unset or empty,
 //   2. a git-ignored local file `.privacy-blocklist` at the repo root, one regex
 //      source per line (blank lines and lines starting with "#" are ignored).
+//      The file is never consulted when CI=true: CI must use the secret, so a
+//      missing secret cannot be masked by a stray file.
 // Every pattern is compiled case-insensitively.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -36,7 +38,7 @@ function parse(raw) {
 export function loadBlocklist() {
   const env = process.env.PRIVACY_BLOCKLIST;
   let sources = env ? parse(env) : [];
-  if (!sources.length && existsSync(BLOCKLIST_FILE)) {
+  if (!sources.length && process.env.CI !== "true" && existsSync(BLOCKLIST_FILE)) {
     sources = parse(readFileSync(BLOCKLIST_FILE, "utf8"));
   }
   return sources.map((s) => new RegExp(s, "i"));

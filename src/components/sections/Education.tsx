@@ -8,7 +8,7 @@ function Group({ label, items }: { label: string; items: Credential[] }) {
       <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-muted">{label}</h3>
       <div className="space-y-4">
         {items.map((c) => (
-          <Card key={c.title} title={c.title}>
+          <Card key={c.title} title={c.title} headingLevel={4}>
             <p>{c.org}</p>
             {c.period ? <p className="text-sm">{c.period}</p> : null}
             {c.detail ? <p className="text-sm">{c.detail}</p> : null}

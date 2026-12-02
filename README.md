@@ -38,10 +38,29 @@ content; components just render it. `src/data/content.test.ts` guards it.
 ## Deployment (GitHub Pages)
 
 `.github/workflows/deploy.yml` runs lint, unit tests, Playwright e2e, the
-static build and `check:out` on every pull request and push. Pushes to `main`
-(and manual runs from `main`) then publish the `out/` folder to GitHub Pages.
+static build and `check:out` on every pull request, on pushes to `main` and on
+manual runs. Only pushes to `main` (and manual runs from `main`) deploy the
+`out/` folder to GitHub Pages; pull requests are checked but never deployed.
 
 One-time setup: repository **Settings → Pages → Source: GitHub Actions**.
+
+### Privacy blocklist
+
+Private strings that must never appear on the site (such as contact details
+that are deliberately not published) are not stored in this public repository.
+The unit tests and `npm run check:out` load them at run time from:
+
+- the environment variable `PRIVACY_BLOCKLIST`: regular-expression sources
+  separated by newlines or `||`; or, if that is unset,
+- a local, git-ignored `.privacy-blocklist` file: one regular expression per
+  line (blank lines and lines starting with `#` are ignored). This file is
+  ignored when `CI=true`, so CI relies on the secret alone.
+
+Patterns are matched case-insensitively. CI needs a repository secret named
+`PRIVACY_BLOCKLIST` (**Settings → Secrets and variables → Actions**) in the
+format above; without it `check:out` fails in CI, and locally the guards print
+a warning or report the privacy test as skipped. Never commit
+`.privacy-blocklist`.
 
 The earlier Vercel instructions no longer apply; there is no Vercel project
 and no server-side runtime.

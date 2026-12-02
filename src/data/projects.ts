@@ -22,7 +22,7 @@ export const projects: Project[] = [
     slug: "redback",
     title: "Redback Operations",
     summary: "Deployment Team Lead for a team project working with Garmin smartwatch data.",
-    tech: ["Garmin smartwatch"],
+    tech: [],
   },
   {
     slug: "portfolio",
