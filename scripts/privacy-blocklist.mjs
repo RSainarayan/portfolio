@@ -41,7 +41,15 @@ export function loadBlocklist() {
   if (!sources.length && process.env.CI !== "true" && existsSync(BLOCKLIST_FILE)) {
     sources = parse(readFileSync(BLOCKLIST_FILE, "utf8"));
   }
-  return sources.map((s) => new RegExp(s, "i"));
+  return sources.map((s, i) => {
+    try {
+      return new RegExp(s, "i");
+    } catch {
+      // Never surface the source (or the SyntaxError, whose message contains it):
+      // it is private and would otherwise leak into public CI logs.
+      throw new Error(`Invalid privacy blocklist pattern #${i + 1}`);
+    }
+  });
 }
 
 /**

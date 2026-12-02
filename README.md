@@ -56,7 +56,9 @@ The unit tests and `npm run check:out` load them at run time from:
   line (blank lines and lines starting with `#` are ignored). This file is
   ignored when `CI=true`, so CI relies on the secret alone.
 
-Patterns are matched case-insensitively. CI needs a repository secret named
+Separate patterns with newlines or `||` (in the secret) and one per line (in the
+file). Patterns are matched case-insensitively; an invalid pattern fails with
+"Invalid privacy blocklist pattern #N" and never prints the pattern itself. CI needs a repository secret named
 `PRIVACY_BLOCKLIST` (**Settings → Secrets and variables → Actions**) in the
 format above; without it `check:out` fails in CI, and locally the guards print
 a warning or report the privacy test as skipped. Never commit
