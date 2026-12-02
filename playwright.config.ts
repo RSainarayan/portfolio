@@ -7,7 +7,7 @@ const launchOptions = process.env.CI
 
 export default defineConfig({
   testDir: "./e2e",
-  reporter: "list",
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: "http://localhost:4173/portfolio/",
     launchOptions,

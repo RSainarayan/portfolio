@@ -1,47 +1,55 @@
 # Sainarayan Rajasekaran — Portfolio
 
-A personal portfolio built with Next.js (App Router), TypeScript, Tailwind CSS v4,
-and Framer Motion.
+A recruiter-facing portfolio for a technical lead who builds multi-agent AI
+workflows (LangGraph, RAG, MCP) and the Java, TypeScript and Python services
+behind them. It is a static site built with Next.js 15 (App Router, static
+export), TypeScript and Tailwind CSS v4, with a dark/light theme, a ⌘K quick
+menu and a split desktop layout that collapses to a single column on mobile.
+
+**Live site:** https://rsainarayan.github.io/portfolio
 
 ## Local development
 
 ```bash
-npm install
-npm run dev
+npm ci
+npm run dev        # http://localhost:3000
 ```
 
-Open http://localhost:3000.
-
-## Testing
+## Checks
 
 ```bash
-npm test
+npm run lint       # ESLint
+npm test           # Vitest unit/content tests
+npm run build      # static export to out/
+npm run check:out  # scans out/ for content that must never ship
+npm run e2e        # Playwright (builds with PAGES_BASE_PATH=/portfolio and serves it)
 ```
 
-## Content
+The site is served from the `/portfolio` sub-path on GitHub Pages. The base path
+comes only from the `PAGES_BASE_PATH` environment variable; when unset, the
+site builds for `/`.
 
-Experience, skills, projects, education, and achievements content lives in typed
-data modules under `src/data/` — edit those files to update that content without
-touching component code. Section titles, CTA labels, and other copy live directly
-in the section components under `src/components/sections/`.
+## Where content lives
 
-## Contact form
+All copy is in typed modules under `src/data/*.ts` (`profile`, `experience`,
+`projects`, `skills`, `education`, `aiWork`). This is the only place to edit
+content; components just render it. `src/data/content.test.ts` guards it.
 
-The contact form in `src/components/sections/Contact.tsx` posts to Formspree.
-To activate it:
+## Deployment (GitHub Pages)
 
-1. Create a free account at https://formspree.io and add a new form.
-2. Copy the form endpoint (`https://formspree.io/f/xxxxxxxx`).
-3. Replace `FORMSPREE_ENDPOINT` in `src/components/sections/Contact.tsx` with
-   that URL.
-4. Commit and push — Vercel redeploys automatically.
+`.github/workflows/deploy.yml` runs lint, unit tests, Playwright e2e, the
+static build and `check:out` on every pull request and push. Pushes to `main`
+(and manual runs from `main`) then publish the `out/` folder to GitHub Pages.
 
-## Deployment (Vercel, free tier)
+One-time setup: repository **Settings → Pages → Source: GitHub Actions**.
 
-1. Go to https://vercel.com and sign in with your GitHub account.
-2. Click "Add New… → Project" and import `RSainarayan/portfolio`.
-3. Vercel auto-detects Next.js — leave the default build settings
-   (`npm run build`, output directory auto-detected).
-4. Click "Deploy". Every push to `main` redeploys automatically; every pull
-   request gets its own preview URL.
-5. Optional: add a custom domain under Project Settings → Domains.
+The earlier Vercel instructions no longer apply; there is no Vercel project
+and no server-side runtime.
+
+## How it was built
+
+The site was built in a multi-agent workflow using Claude Code: an agent per
+task (layout, content, accessibility and tests, deploy) worked from written
+briefs and a shared set of constraints, with each change checked by lint, unit
+tests and e2e runs. That describes the build process only — the published site
+is plain static HTML, CSS and JavaScript and runs no AI.
