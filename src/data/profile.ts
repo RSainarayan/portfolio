@@ -2,6 +2,7 @@ export const profile: {
   name: string;
   headline: string;
   stack: string;
+  primaryStack: string[];
   pitch: string;
   location: string;
   availability: string;
@@ -12,6 +13,7 @@ export const profile: {
   name: "Sainarayan Rajasekaran",
   headline: "AI Developer & Full-Stack Software Engineer",
   stack: "Agentic AI · Java · TypeScript · Python · Cloud",
+  primaryStack: ["LangGraph", "RAG", "MCP", "Java", "TypeScript", "Python"],
   pitch:
     "Technical lead at Egtrade since February 2024. I build multi-agent AI workflows with LangGraph, RAG and MCP that run in production — and the Java, TypeScript and Python services behind them.",
   location: "Melbourne, VIC · Open to relocation",

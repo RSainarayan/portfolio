@@ -13,9 +13,19 @@ export function Sidebar({ children }: { children?: ReactNode }) {
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{profile.name}</h1>
           <p className="mt-3 text-xl text-ink">{profile.headline}</p>
           <p className="mt-4 max-w-md text-base leading-relaxed text-ink-muted">{profile.pitch}</p>
+          <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="text-xs text-ink-muted">Primary stack</span>
+            <ul aria-label="Primary stack" className="flex flex-wrap font-mono text-xs text-ink-muted">
+              {profile.primaryStack.map((item) => (
+                <li key={item} className="before:mx-2 not-first:before:content-['·']">
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Badge>{profile.availability}</Badge>
+          <Badge dot>{profile.availability}</Badge>
           <Badge>{profile.location}</Badge>
         </div>
         <div className="hidden lg:block">

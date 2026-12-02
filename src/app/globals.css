@@ -7,6 +7,7 @@
   --color-ink-muted: #9ca3af;
   --color-accent: #22d3ee;
   --color-line: #ffffff1f;
+  --color-live: #22c55e;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -24,6 +25,7 @@
   --color-ink-muted: #4b5563;
   --color-accent: #0e7490;
   --color-line: #0000001f;
+  --color-live: #15803d;
 }
 
 @media (prefers-color-scheme: light) {
@@ -35,6 +37,7 @@
     --color-ink-muted: #4b5563;
     --color-accent: #0e7490;
     --color-line: #0000001f;
+    --color-live: #15803d;
   }
 }
 
@@ -91,5 +94,25 @@ body {
   .lift:hover,
   .lift:focus-within {
     transform: none;
+  }
+}
+
+/* Availability dot: #22c55e on #111 ~8:1, #15803d on #fff ~5:1 (>=3:1 non-text). Pulse is transform-only. */
+.status-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--color-live);
+  animation: status-pulse 2s ease-in-out infinite;
+}
+@keyframes status-pulse {
+  50% {
+    transform: scale(1.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-dot {
+    animation: none;
   }
 }

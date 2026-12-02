@@ -19,6 +19,27 @@ describe("Sidebar", () => {
     expect(container.textContent).not.toMatch(/0459/);
   });
 
+  it("shows the primary stack strip", () => {
+    render(<Sidebar />);
+    const list = screen.getByRole("list", { name: "Primary stack" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(profile.primaryStack);
+    expect(screen.getByText("Primary stack", { selector: "span" })).toBeInTheDocument();
+  });
+
+  it("marks external links as opening a new tab, not email", () => {
+    render(<Sidebar />);
+    expect(screen.getByRole("link", { name: /^LinkedIn.*\(opens in a new tab\)$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^GitHub.*\(opens in a new tab\)$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Email" })).toBeInTheDocument();
+  });
+
+  it("shows a decorative availability dot", () => {
+    const { container } = render(<Sidebar />);
+    const dot = container.querySelector("[data-availability-dot]");
+    expect(dot).not.toBeNull();
+    expect(dot).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("has one nav link per nav item", () => {
     render(<Sidebar />);
     const nav = screen.getByRole("navigation", { name: "Sections" });

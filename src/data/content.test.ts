@@ -26,6 +26,7 @@ describe("content facts", () => {
   });
   it("availability", () => {
     expect(profile.availability).toBe("Open to contract roles");
+    expect(profile.primaryStack).toEqual(["LangGraph", "RAG", "MCP", "Java", "TypeScript", "Python"]);
   });
   it("experience[0] is Egtrade from Feb 2024 with 7 bullets", () => {
     expect(experience[0].company).toBe("Egtrade");

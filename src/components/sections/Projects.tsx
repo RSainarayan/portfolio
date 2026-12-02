@@ -1,7 +1,7 @@
-import { ExternalLink } from "lucide-react";
 import { projects } from "@/data/projects";
 import { Section } from "@/components/ui/Section";
 import { Card } from "@/components/ui/Card";
+import { ExternalLink } from "@/components/ui/ExternalLink";
 import { Badge } from "@/components/ui/Badge";
 
 export function Projects() {
@@ -21,14 +21,12 @@ export function Projects() {
                       <Badge key={t}>{t}</Badge>
                     ))}
                     {p.href ? (
-                      <a
+                      <ExternalLink
                         href={p.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-sm font-medium text-accent underline underline-offset-4"
                       >
-                        View on GitHub <ExternalLink aria-hidden="true" size={14} />
-                      </a>
+                        View on GitHub
+                      </ExternalLink>
                     ) : null}
                   </>
                 ) : undefined

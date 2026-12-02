@@ -1,5 +1,6 @@
 import { Github, Linkedin, Mail } from "lucide-react";
 import { profile } from "@/data/profile";
+import { ExternalLink } from "@/components/ui/ExternalLink";
 import { EmailLink } from "@/components/ui/EmailLink";
 
 const btn =
@@ -13,14 +14,14 @@ export function ContactLinks() {
         <Mail aria-hidden="true" size={18} />
         <span>Email</span>
       </EmailLink>
-      <a href={profile.links.linkedin} target="_blank" rel="noopener noreferrer" className={secondary}>
+      <ExternalLink href={profile.links.linkedin} className={secondary}>
         <Linkedin aria-hidden="true" size={18} />
         <span>LinkedIn</span>
-      </a>
-      <a href={profile.links.github} target="_blank" rel="noopener noreferrer" className={secondary}>
+      </ExternalLink>
+      <ExternalLink href={profile.links.github} className={secondary}>
         <Github aria-hidden="true" size={18} />
         <span>GitHub</span>
-      </a>
+      </ExternalLink>
     </div>
   );
 }
