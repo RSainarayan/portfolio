@@ -18,5 +18,6 @@ describe("EmailLink", () => {
     expect(html).not.toContain("shivank2002");
     expect(html).toContain("<noscript>");
     expect(html).toContain("https://www.linkedin.com/in/sainarayan-r");
+    expect(html).toContain("(opens in a new tab)");
   });
 });

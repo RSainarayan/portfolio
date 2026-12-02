@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { profile } from "@/data/profile";
+import { ExternalLink } from "@/components/ui/ExternalLink";
 
 export function EmailLink({ className, children }: { className?: string; children: ReactNode }) {
   const [href, setHref] = useState<string | undefined>(undefined);
@@ -16,9 +17,7 @@ export function EmailLink({ className, children }: { className?: string; childre
         {children}
       </a>
       <noscript>
-        <a href={profile.links.linkedin} target="_blank" rel="noopener noreferrer">
-          Contact via LinkedIn
-        </a>
+        <ExternalLink href={profile.links.linkedin}>Contact via LinkedIn</ExternalLink>
       </noscript>
     </>
   );

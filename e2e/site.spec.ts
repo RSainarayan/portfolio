@@ -222,3 +222,35 @@ test.describe("without JavaScript", () => {
     expect(await page.locator("nav[aria-label='Sections'] a[href^='#']").count()).toBeGreaterThan(0);
   });
 });
+
+test.describe("stack strip and sidebar spacing", () => {
+  test("stack separators never start a line (mobile)", async ({ page }, info) => {
+    test.skip(isDesktop(info), "mobile only");
+    await page.goto("./");
+    const items = page.getByRole("list", { name: "Primary stack" }).getByRole("listitem");
+    expect(await items.count()).toBe(6);
+    const lefts = await items.evaluateAll((els) =>
+      els.map((el) => ({
+        left: el.getBoundingClientRect().left,
+        sep: getComputedStyle(el, "::after").content,
+        text: el.textContent?.trim() ?? "",
+      })),
+    );
+    const listLeft = await page.getByRole("list", { name: "Primary stack" }).evaluate((el) => el.getBoundingClientRect().left);
+    for (const it of lefts) expect(it.text.startsWith("·")).toBe(false);
+    // every line-starting item sits flush with the list, so no separator leads a line
+    expect(Math.min(...lefts.map((l) => l.left))).toBeCloseTo(listLeft, 0);
+    expect(lefts.slice(0, -1).every((l) => l.sep.includes("·"))).toBe(true);
+  });
+
+  test("stack aligns with pitch; buttons have clear spacing (desktop)", async ({ page }, info) => {
+    test.skip(!isDesktop(info), "desktop only");
+    await page.goto("./");
+    const first = await page.getByRole("list", { name: "Primary stack" }).getByRole("listitem").first().boundingBox();
+    const pitch = await page.locator("header p").nth(1).boundingBox();
+    expect(Math.abs(first!.x - pitch!.x)).toBeLessThanOrEqual(1);
+    const k = await page.locator("header").getByRole("button").first().boundingBox();
+    const email = await page.locator("header").getByRole("link", { name: "Email" }).boundingBox();
+    expect(email!.y - (k!.y + k!.height)).toBeGreaterThanOrEqual(16);
+  });
+});

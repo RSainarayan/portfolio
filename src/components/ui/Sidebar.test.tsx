@@ -24,6 +24,10 @@ describe("Sidebar", () => {
     const list = screen.getByRole("list", { name: "Primary stack" });
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(profile.primaryStack);
     expect(screen.getByText("Primary stack", { selector: "span" })).toBeInTheDocument();
+    expect(list).toHaveAccessibleName("Primary stack");
+    expect(screen.getAllByLabelText("Primary stack")).toHaveLength(1);
+    expect(list.getAttribute("aria-label")).toBeNull();
+    expect(list.textContent).not.toContain("·");
   });
 
   it("marks external links as opening a new tab, not email", () => {

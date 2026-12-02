@@ -13,11 +13,16 @@ export function Sidebar({ children }: { children?: ReactNode }) {
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{profile.name}</h1>
           <p className="mt-3 text-xl text-ink">{profile.headline}</p>
           <p className="mt-4 max-w-md text-base leading-relaxed text-ink-muted">{profile.pitch}</p>
-          <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-xs text-ink-muted">Primary stack</span>
-            <ul aria-label="Primary stack" className="flex flex-wrap font-mono text-xs text-ink-muted">
+          <div className="mt-5">
+            <span id="primary-stack-label" className="block text-xs text-ink-muted">
+              Primary stack
+            </span>
+            <ul
+              aria-labelledby="primary-stack-label"
+              className="mt-1 flex flex-wrap font-mono text-xs text-ink-muted"
+            >
               {profile.primaryStack.map((item) => (
-                <li key={item} className="before:mx-2 not-first:before:content-['·']">
+                <li key={item} className="whitespace-nowrap not-last:after:mx-2 not-last:after:content-['·'/'']">
                   {item}
                 </li>
               ))}
@@ -38,7 +43,7 @@ export function Sidebar({ children }: { children?: ReactNode }) {
           </div>
         </div>
       </div>
-      <div className="mt-8 lg:mt-0">
+      <div className="mt-8">
         <ContactLinks />
       </div>
     </header>
