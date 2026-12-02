@@ -14,6 +14,11 @@ import { experience } from "@/data/experience";
 import { skills } from "@/data/skills";
 import { degrees, certifications, awards } from "@/data/education";
 import { profile } from "@/data/profile";
+import { loadBlocklist, blockedPatternIndexes } from "../../../scripts/privacy-blocklist.mjs";
+
+// Private blocklist (see scripts/privacy-blocklist.mjs); empty when none is configured,
+// in which case src/data/content.test.ts reports the guard as skipped.
+const blocklist = loadBlocklist();
 
 describe("AiWork", () => {
   it("renders every item with the Egtrade label and no links", () => {
@@ -94,7 +99,7 @@ describe("Contact", () => {
     expect(screen.getByRole("link", { name: /Email/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /LinkedIn/ })).toHaveAttribute("href", profile.links.linkedin);
     expect(screen.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", profile.links.github);
-    expect(container.textContent).not.toMatch(/0459/);
+    expect(blockedPatternIndexes(container.textContent ?? "", blocklist)).toEqual([]);
   });
 });
 
@@ -110,6 +115,6 @@ describe("Footer", () => {
     const { container } = render(<Footer />);
     expect(container.textContent).toContain(`© ${new Date().getFullYear()}`);
     expect(container.querySelector("a")).toBeNull();
-    expect(container.textContent).not.toMatch(/0459/);
+    expect(blockedPatternIndexes(container.textContent ?? "", blocklist)).toEqual([]);
   });
 });

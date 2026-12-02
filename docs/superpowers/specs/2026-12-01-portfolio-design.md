@@ -51,10 +51,10 @@ confirmations from Sainarayan in conversation:
 - Open to: **contract roles**.
 - Fisher App **is** a registered Government of India software copyright
   (Reg. No. SW-16663/2023) — keep it.
-- All work experience is shown as **Egtrade, from Feb 2024** (not "Digital Power Links").
+- Experience is shown as **Egtrade, Feb 2024 – Present**, as confirmed by the owner.
 
 Content from the old portfolio repo is NOT reused unless it is also in the CV or
-confirmed above (e.g. the "Accenture Hackathon 2022" item is dropped).
+confirmed above.
 
 ## Sections (single page, in order)
 

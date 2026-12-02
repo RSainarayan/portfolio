@@ -5,17 +5,21 @@ import { aiWork } from "./aiWork";
 import { projects } from "./projects";
 import { skills } from "./skills";
 import { degrees, certifications, awards } from "./education";
+import { loadBlocklist, blockedPatternIndexes } from "../../scripts/privacy-blocklist.mjs";
 
 const all = { profile, experience, aiWork, projects, skills, degrees, certifications, awards };
 
 describe("content privacy guards", () => {
   const json = JSON.stringify(all);
-  it.each([/0459\s?073\s?324/, /0459073324/, /(?:\+?61)\s?459\s?073\s?324/, /Digital Power Links/i, /Accenture/i, /internship/i])(
-    "does not contain %s",
-    (re) => {
-      expect(json).not.toMatch(re);
-    },
-  );
+  const blocklist = loadBlocklist();
+  if (blocklist.length === 0) {
+    it.skip("no privacy blocklist configured (set PRIVACY_BLOCKLIST or create .privacy-blocklist); privacy guard skipped", () => {});
+  } else {
+    it(`matches none of the ${blocklist.length} private blocklist patterns`, () => {
+      // Report pattern numbers only, never the private values themselves.
+      expect(blockedPatternIndexes(json, blocklist).map((i) => `pattern #${i + 1}`)).toEqual([]);
+    });
+  }
 });
 
 describe("content facts", () => {

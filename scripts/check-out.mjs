@@ -1,9 +1,21 @@
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { loadBlocklist, blockedPatternIndexes } from "./privacy-blocklist.mjs";
 
 const root = new URL("../out", import.meta.url).pathname;
-const pattern = /0459\s?073\s?324|(?:\+?61)\s?459\s?073\s?324/;
 const binaryExt = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf)$/i;
+
+const patterns = loadBlocklist();
+if (!patterns.length) {
+  if (process.env.CI === "true") {
+    console.error("check-out: PRIVACY_BLOCKLIST secret missing; refusing to pass without a privacy blocklist");
+    process.exit(1);
+  }
+  console.warn(
+    "check-out: WARNING no privacy blocklist configured (set PRIVACY_BLOCKLIST or create .privacy-blocklist); privacy scan skipped",
+  );
+  process.exit(0);
+}
 
 if (!existsSync(root)) {
   console.error("check-out: out/ not found; run npm run build first");
@@ -18,13 +30,14 @@ let scanned = 0;
     if (statSync(p).isDirectory()) walk(p);
     else if (!binaryExt.test(name)) {
       scanned++;
-      if (pattern.test(readFileSync(p, "utf8"))) hits.push(p);
+      const idx = blockedPatternIndexes(readFileSync(p, "utf8"), patterns);
+      if (idx.length) hits.push(`${p} (blocklist pattern #${idx.map((i) => i + 1).join(", #")})`);
     }
   }
 })(root);
 
 if (hits.length) {
-  console.error("check-out: phone number found in:\n" + hits.join("\n"));
+  console.error("check-out: blocked private content found in:\n" + hits.join("\n"));
   process.exit(1);
 }
-console.log(`check-out: ${scanned} text files scanned, no phone number found`);
+console.log(`check-out: ${scanned} text files scanned against ${patterns.length} blocklist patterns, no matches`);

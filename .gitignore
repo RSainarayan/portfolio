@@ -37,3 +37,6 @@ next-env.d.ts
 /.e2e/
 /test-results/
 /playwright-report/
+
+# private privacy blocklist (never commit; CI uses the PRIVACY_BLOCKLIST secret)
+.privacy-blocklist

@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+        env:
+          PRIVACY_BLOCKLIST: ${{ secrets.PRIVACY_BLOCKLIST }}
 
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
@@ -51,6 +53,8 @@ jobs:
           PAGES_BASE_PATH: /portfolio
 
       - run: npm run check:out
+        env:
+          PRIVACY_BLOCKLIST: ${{ secrets.PRIVACY_BLOCKLIST }}
       # Harmless safeguard: stop GitHub from running Jekyll over the export.
       - run: touch out/.nojekyll
 

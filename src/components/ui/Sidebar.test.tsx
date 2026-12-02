@@ -4,6 +4,11 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { profile } from "@/data/profile";
 import { navItems } from "@/lib/site";
+import { loadBlocklist, blockedPatternIndexes } from "../../../scripts/privacy-blocklist.mjs";
+
+// Private blocklist (see scripts/privacy-blocklist.mjs); empty when none is configured,
+// in which case src/data/content.test.ts reports the guard as skipped.
+const blocklist = loadBlocklist();
 
 describe("Sidebar", () => {
   it("renders identity, availability and links", () => {
@@ -16,7 +21,7 @@ describe("Sidebar", () => {
     expect(screen.getByText("Melbourne, VIC · Open to relocation")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /LinkedIn/ })).toHaveAttribute("href", profile.links.linkedin);
     expect(screen.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", profile.links.github);
-    expect(container.textContent).not.toMatch(/0459/);
+    expect(blockedPatternIndexes(container.textContent ?? "", blocklist)).toEqual([]);
   });
 
   it("shows the primary stack strip", () => {

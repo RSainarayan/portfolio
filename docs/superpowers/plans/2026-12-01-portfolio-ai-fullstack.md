@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Every fact on the site comes from the CV or the spec's confirmations. No invented metrics, clients, projects, testimonials, links.
-- Never render the phone number (`0459 073 324` / `0459073324`) or any street address. No Download CV button. No Fisher App code link.
+- Never render the CV phone number (in any format) or any street address. No Download CV button. No Fisher App code link.
 - Experience shown as Egtrade, Feb 2024 – Present. "Open to contract roles". "Melbourne, VIC · Open to relocation".
 - CEH shown as "renewal in progress"; Master's as "Jul 2025 – Feb 2027 (expected)".
 - Site URL constant: `https://rsainarayan.github.io/portfolio`.
@@ -120,7 +120,7 @@ Exact copy (spec-fixed; from CV):
 - `skills`: 7 groups named exactly "Agentic AI", "AI dev tools", "Back end", "Front end", "Cloud and DevOps", "Databases", "Testing and security", items split from the CV lines (keep parenthetical detail, e.g. "AWS (ECS, EC2, Lambda, S3, SQS, EventBridge, Route 53)").
 - `degrees`: Master of IT (Professional), Cybersecurity · Deakin University · "Jul 2025 – Feb 2027 (expected)" · "Distinction average"; Bachelor of Engineering, Computer Science and Engineering · Sri Ramakrishna Engineering College, India · "2020 – 2024" · "CGPA 8.0/10". `certifications`: Certified Ethical Hacker (CEH) · EC-Council · detail "Renewal in progress". `awards`: 1st Place, Smart India Hackathon 2023 · Government of India · "Fisher App, a real-time GPS coastal safety app".
 
-- [ ] **Step 1: Write failing test** `content.test.ts`: (a) `JSON.stringify` of every export contains none of `/0459\s?073\s?324/`, `"0459073324"`, `"Digital Power Links"`, `"Accenture"`, `"internship"` (case-insensitive); (b) `profile.availability === "Open to contract roles"`; (c) `experience[0].company === "Egtrade"` and `period` starts with `"Feb 2024"`; (d) fisher-app highlights include `"SW-16663/2023"` and `href` undefined; (e) skills group names equal the 7 above in order; (f) certifications[0].detail === "Renewal in progress"; (g) degrees[0].period contains "(expected)".
+- [ ] **Step 1: Write failing test** `content.test.ts`: (a) `JSON.stringify` of every export matches none of the patterns in the private privacy blocklist (the CV phone number and the names of items the owner asked to exclude; see `scripts/privacy-blocklist.mjs`); (b) `profile.availability === "Open to contract roles"`; (c) `experience[0].company === "Egtrade"` and `period` starts with `"Feb 2024"`; (d) fisher-app highlights include `"SW-16663/2023"` and `href` undefined; (e) skills group names equal the 7 above in order; (f) certifications[0].detail === "Renewal in progress"; (g) degrees[0].period contains "(expected)".
 - [ ] **Step 2:** `npm test -- src/data` → FAIL.
 - [ ] **Step 3:** Implement the six data files with the copy above.
 - [ ] **Step 4:** `npm test -- src/data` → PASS.
@@ -134,7 +134,7 @@ Exact copy (spec-fixed; from CV):
 - Consumes: `profile`, `navItems`, `withBase`.
 - Produces: `Section({id, title, children})` → `<section id aria-labelledby>` with `h2`; `Badge({children})`; `Card({title, children, footer?})` with `h3`; `EmailLink({className?, children})` client component; `Nav()`; `Hero()`; `About()`.
 
-- [ ] **Step 1: Failing tests:** `EmailLink` after mount has `href="mailto:shivank2002@gmail.com"` and its server-rendered HTML (`renderToString`) does NOT contain `shivank2002@gmail.com`; contains `<noscript>` linking to LinkedIn. `Hero` renders exactly one `h1` "Sainarayan Rajasekaran", text "AI Developer & Full-Stack Software Engineer", "Open to contract roles", "Melbourne, VIC · Open to relocation", links named LinkedIn (href linkedin URL), GitHub (href github URL), and an Email link; no element text matches `/0459/`. `Nav` renders one link per `navItems` with `href="#<id>"`. `About` renders the three paragraphs. `Section` heading is referenced by `aria-labelledby`.
+- [ ] **Step 1: Failing tests:** `EmailLink` after mount has `href="mailto:shivank2002@gmail.com"` and its server-rendered HTML (`renderToString`) does NOT contain `shivank2002@gmail.com`; contains `<noscript>` linking to LinkedIn. `Hero` renders exactly one `h1` "Sainarayan Rajasekaran", text "AI Developer & Full-Stack Software Engineer", "Open to contract roles", "Melbourne, VIC · Open to relocation", links named LinkedIn (href linkedin URL), GitHub (href github URL), and an Email link; no element text contains the CV phone number. `Nav` renders one link per `navItems` with `href="#<id>"`. `About` renders the three paragraphs. `Section` heading is referenced by `aria-labelledby`.
 - [ ] **Step 2:** `npm test -- src/components` → FAIL.
 - [ ] **Step 3:** Implement. Hero: initials monogram "SR" (decorative, `aria-hidden`), badges, buttons (lucide icons `Mail`, `Linkedin`, `Github` with text labels). Nav: sticky, horizontally scrollable on mobile without causing page overflow. External links `target="_blank" rel="noopener noreferrer"`.
 - [ ] **Step 4:** `npm test` → PASS.
@@ -165,7 +165,7 @@ Exact copy (spec-fixed; from CV):
 
 **Files:** Create `playwright.config.ts`, `e2e/site.spec.ts`, `scripts/check-out.mjs`; modify `package.json` scripts (`"check:out": "node scripts/check-out.mjs"`).
 
-- [ ] **Step 1: Write tests.** Playwright `webServer`: `PAGES_BASE_PATH=/portfolio npm run build && mkdir -p .e2e/portfolio && cp -r out/. .e2e/portfolio && npx serve .e2e -l 4173`; baseURL `http://localhost:4173/portfolio/`. Projects: chromium desktop 1280×800, and 360×740. Tests: page loads with zero failed requests / no 4xx responses; `h1` visible; at 360px `document.documentElement.scrollWidth <= clientWidth`; Tab first focuses "Skip to content"; every nav link scrolls to an existing section id; Email link href is `mailto:shivank2002@gmail.com`; `AxeBuilder` with tags wcag2a, wcag2aa reports zero violations in both themes (`colorScheme: "dark"` and `"light"`). `check-out.mjs`: recursively read `out/` text files, exit 1 if any matches `/0459\s?073\s?324/` or `0459073324`.
+- [ ] **Step 1: Write tests.** Playwright `webServer`: `PAGES_BASE_PATH=/portfolio npm run build && mkdir -p .e2e/portfolio && cp -r out/. .e2e/portfolio && npx serve .e2e -l 4173`; baseURL `http://localhost:4173/portfolio/`. Projects: chromium desktop 1280×800, and 360×740. Tests: page loads with zero failed requests / no 4xx responses; `h1` visible; at 360px `document.documentElement.scrollWidth <= clientWidth`; Tab first focuses "Skip to content"; every nav link scrolls to an existing section id; Email link href is `mailto:shivank2002@gmail.com`; `AxeBuilder` with tags wcag2a, wcag2aa reports zero violations in both themes (`colorScheme: "dark"` and `"light"`). `check-out.mjs`: recursively read `out/` text files, exit 1 if any matches the private privacy blocklist (the CV phone number).
 - [ ] **Step 2:** `npm run e2e -- --trace off` → expect failures only where real issues exist; fix in the owning component.
 - [ ] **Step 3:** `npm run build && npm run check:out && npm run e2e -- --trace off` → all PASS. Add `.e2e/`, `test-results/`, `playwright-report/` to `.gitignore`.
 - [ ] **Step 4: Commit** `test: add e2e, accessibility and privacy checks`
