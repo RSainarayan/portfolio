@@ -1,36 +1,33 @@
-export interface ExperienceEntry {
-  company: string;
-  role: string;
+export interface Stint {
+  title: string;
+  place: string;
   period: string;
-  location: string;
+}
+export interface Job {
+  company: string;
+  period: string;
+  role: string;
+  stints: Stint[];
   bullets: string[];
 }
 
-export const experience: ExperienceEntry[] = [
+export const experience: Job[] = [
   {
     company: "Egtrade",
-    role: "Software Engineer",
-    period: "July 2025 – Present",
-    location: "Melbourne, VIC, Australia",
-    bullets: [
-      "Develop and deliver full-stack features across a React frontend and Spring Boot backend within an Agile product team, following SDLC best practices from design through deployment.",
-      "Manage and govern AWS cloud infrastructure (EC2, S3, RDS) — access management, environment configuration, and performance monitoring — to keep production systems secure and reliable.",
-      "Drive change management through structured code reviews, CI/CD pipeline governance, and sprint-based release controls, ensuring auditable and high-quality software delivery.",
-      "Identify and resolve cloud infrastructure vulnerabilities and resource bottlenecks, maintaining system integrity, performance, and cost efficiency.",
-      "Collaborate with cross-functional stakeholders to translate business requirements into scalable technology solutions, communicating technical risk to non-technical audiences.",
+    period: "Feb 2024 – Present",
+    role: "Technical Lead · Software Engineer",
+    stints: [
+      { title: "Software Engineer (Part-Time)", place: "Melbourne", period: "Jul 2025 – Present" },
+      { title: "Offshore Contractor", place: "India", period: "Feb 2024 – Apr 2025" },
     ],
-  },
-  {
-    company: "Digital Power Links",
-    role: "Junior Software Engineer",
-    period: "February 2024 – April 2025",
-    location: "Coimbatore, India",
     bullets: [
-      "Built responsive, SaaS-style React UI components for energy-sector web applications serving internal and external users across multiple platforms.",
-      "Developed and maintained RESTful APIs using Java Spring Boot, implementing authentication controls and input validation to secure data exchange between services.",
-      "Designed and governed relational and NoSQL database schemas (MySQL, MongoDB), applying access controls and data integrity practices across production systems.",
-      "Deployed and managed scalable cloud-hosted applications on AWS (EC2, S3, RDS), applying the principle of least privilege and cloud security best practices.",
-      "Participated in Agile ceremonies including sprint planning, daily stand-ups, and retrospectives.",
+      "Built an LLM-powered search engine for the Local Shipment Delivery Scheduler, and AI agents with LangChain and LangGraph, RAG and MCP.",
+      "Built AI-powered automation with custom Claude skills that diagnoses and fixes erroring Amazon Marketplace listings, with human approval steps and agent permission limits.",
+      "Lead end-to-end full-stack delivery as technical lead, turning client requirements into React microfrontends backed by Java Spring Boot and TypeScript/Node.js microservices.",
+      "Design and version REST and GraphQL APIs integrating Shopify, Kmart/Mirakl, carriers (AusPost eParcel, MYFASTWAY, DIRECTFREIGHT) and warehouse systems.",
+      "Deploy on AWS ECS and EC2 with Terraform, Docker and GitHub Actions CI/CD, using feature flags and rollbacks, and publish APIs through Azure API Management.",
+      "Led the company's public website in React, and built an order analytics dashboard and a Power BI revenue forecasting dashboard.",
+      "Lead root-cause analysis on production issues such as a manifest-creation race condition, and write unit and end-to-end tests with Jest and Playwright.",
     ],
   },
 ];

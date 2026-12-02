@@ -1,20 +1,37 @@
-export interface EducationEntry {
-  institution: string;
-  credential: string;
-  period: string;
-  status?: string;
+export interface Credential {
+  title: string;
+  org: string;
+  period?: string;
+  detail?: string;
 }
 
-export const education: EducationEntry[] = [
+export const degrees: Credential[] = [
   {
-    institution: "Deakin University",
-    credential: "Master of IT (Professional), Cybersecurity Specialization",
-    period: "July 2025 – February 2027",
-    status: "In progress",
+    title: "Master of IT (Professional), Cybersecurity",
+    org: "Deakin University",
+    period: "Jul 2025 – Feb 2027 (expected)",
+    detail: "Distinction average",
   },
   {
-    institution: "Sri Ramakrishna Engineering College",
-    credential: "Bachelor of Engineering, Computer Engineering",
+    title: "Bachelor of Engineering, Computer Science and Engineering",
+    org: "Sri Ramakrishna Engineering College, India",
     period: "2020 – 2024",
+    detail: "CGPA 8.0/10",
+  },
+];
+
+export const certifications: Credential[] = [
+  {
+    title: "Certified Ethical Hacker (CEH)",
+    org: "EC-Council",
+    detail: "Renewal in progress",
+  },
+];
+
+export const awards: Credential[] = [
+  {
+    title: "1st Place, Smart India Hackathon 2023",
+    org: "Government of India",
+    detail: "Fisher App, a real-time GPS coastal safety app",
   },
 ];

@@ -1,16 +1,22 @@
 import type { ReactNode } from "react";
 
-interface CardProps {
+export function Card({
+  title,
+  children,
+  footer,
+  headingLevel = 3,
+}: {
+  title: string;
   children: ReactNode;
-  className?: string;
-}
-
-export function Card({ children, className = "" }: CardProps) {
+  footer?: ReactNode;
+  headingLevel?: 3 | 4;
+}) {
+  const Heading = headingLevel === 4 ? "h4" : "h3";
   return (
-    <div
-      className={`rounded-xl border border-line bg-surface p-6 transition-all duration-300 hover:border-accent/50 hover:shadow-[0_0_24px_-8px_var(--color-accent)] ${className}`}
-    >
-      {children}
-    </div>
+    <article className="lift flex h-full flex-col rounded-xl border border-line bg-surface p-5">
+      <Heading className="text-lg font-semibold">{title}</Heading>
+      <div className="mt-2 text-ink-muted">{children}</div>
+      {footer ? <div className="mt-3 flex flex-wrap gap-2">{footer}</div> : null}
+    </article>
   );
 }

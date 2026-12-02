@@ -1,32 +1,31 @@
-import { Section } from "@/components/ui/Section";
-import { Card } from "@/components/ui/Card";
-import { RevealOnScroll } from "@/components/ui/RevealOnScroll";
 import { experience } from "@/data/experience";
+import { Section } from "@/components/ui/Section";
 
 export function Experience() {
   return (
-    <Section id="experience" eyebrow="Experience" title="Where I've worked">
-      <div className="flex flex-col gap-6">
-        {experience.map((entry, index) => (
-          <RevealOnScroll key={entry.company} delay={index * 0.1}>
-            <Card>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-xl font-semibold text-ink">
-                  {entry.role} · {entry.company}
-                </h3>
-                <span className="font-mono text-xs text-ink-muted">{entry.period}</span>
-              </div>
-              <p className="mt-1 font-mono text-xs text-ink-muted">{entry.location}</p>
-              <ul className="mt-4 flex flex-col gap-2">
-                {entry.bullets.map((bullet) => (
-                  <li key={bullet} className="flex gap-2 text-ink-muted">
-                    <span className="text-accent">›</span>
-                    <span>{bullet}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </RevealOnScroll>
+    <Section id="experience" title="Experience">
+      <div className="space-y-8">
+        {experience.map((job) => (
+          <article key={job.company} className="lift rounded-xl border border-line bg-surface p-5 sm:p-6">
+            <header className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-xl font-semibold">
+                {job.company} <span className="font-normal text-ink-muted">· {job.role}</span>
+              </h3>
+              <p className="text-sm text-ink-muted">{job.period}</p>
+            </header>
+            <ul className="mt-4 space-y-1 text-sm text-ink-muted">
+              {job.stints.map((s) => (
+                <li key={s.title}>
+                  <span className="font-medium text-ink">{s.title}</span> · {s.place} · <span>{s.period}</span>
+                </li>
+              ))}
+            </ul>
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-ink-muted">
+              {job.bullets.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          </article>
         ))}
       </div>
     </Section>

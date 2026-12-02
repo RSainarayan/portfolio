@@ -1,17 +1,31 @@
-export const profile = {
+export const profile: {
+  name: string;
+  headline: string;
+  stack: string;
+  primaryStack: string[];
+  pitch: string;
+  location: string;
+  availability: string;
+  about: string[];
+  email: { user: string; domain: string };
+  links: { linkedin: string; github: string };
+} = {
   name: "Sainarayan Rajasekaran",
-  roles: ["Software Engineer", "Cybersecurity Enthusiast", "Full-Stack Developer"],
-  tagline:
-    "Full-stack software engineer and Certified Ethical Hacker building and securing production systems.",
-  summary:
-    "Full-stack software engineer and Certified Ethical Hacker (CEH) with 2+ years of commercial experience building and securing production systems — from React frontends and Java Spring Boot APIs to AWS cloud infrastructure. Currently a Software Engineer at Egtrade while completing a Master of IT (Professional), specializing in Cybersecurity, at Deakin University, Melbourne. National hackathon winner — 1st place, Smart India Hackathon 2023 (Government of India) — for leading the team behind Fisher App, a real-time GPS coastal safety platform now a registered Government of India software copyright.",
-  location: "Melbourne, Australia",
-  openTo:
-    "Open to internships and vacationer programs from September 2026, and graduate or full-time roles from 2027",
-  email: "shivank2002@gmail.com",
+  headline: "AI Developer & Full-Stack Software Engineer",
+  stack: "Agentic AI · Java · TypeScript · Python · Cloud",
+  primaryStack: ["LangGraph", "RAG", "MCP", "Java", "TypeScript", "Python"],
+  pitch:
+    "Technical lead at Egtrade since February 2024. I build multi-agent AI workflows with LangGraph, RAG and MCP that run in production — and the Java, TypeScript and Python services behind them.",
+  location: "Melbourne, VIC · Open to relocation",
+  availability: "Open to contract roles",
+  about: [
+    "Technical lead at Egtrade since February 2024, taking solutions from client requirements and design through to production support.",
+    "I build AI agents and multi-agent workflows with LangChain and LangGraph, RAG solutions, MCP servers and clients, and LLM-powered applications running in production — alongside Java Spring Boot, TypeScript/Node.js and Python services with React, Vue and Angular front ends, and REST and GraphQL APIs on AWS and Azure.",
+    "I use AI coding agents every day and review AI-generated code critically, with a strong security focus as a Certified Ethical Hacker (CEH).",
+  ],
+  email: { user: "shivank2002", domain: "gmail.com" },
   links: {
     linkedin: "https://www.linkedin.com/in/sainarayan-r",
     github: "https://github.com/RSainarayan",
   },
-  avatar: "/avatar.jpg",
 };
