@@ -10,7 +10,7 @@ export function Sidebar({ children }: { children?: ReactNode }) {
     <header className="py-12 text-left lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto lg:-ml-1.5 lg:w-[40%] lg:shrink-0 lg:flex-col lg:justify-between lg:px-1.5 lg:py-24">
       <div className="flex flex-col gap-6">
         <div>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{profile.name}</h1>
+          <p className="text-4xl font-bold tracking-tight sm:text-5xl">{profile.name}</p>
           <p className="mt-3 text-xl text-ink">{profile.headline}</p>
           <p className="mt-4 max-w-md text-base leading-relaxed text-ink-muted">{profile.pitch}</p>
           <div className="mt-5">

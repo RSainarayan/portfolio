@@ -13,8 +13,8 @@ const blocklist = loadBlocklist();
 describe("Sidebar", () => {
   it("renders identity, availability and links", () => {
     const { container } = render(<Sidebar />);
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1, name: "Sainarayan Rajasekaran" })).toBeInTheDocument();
+    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
+    expect(screen.getByText("Sainarayan Rajasekaran", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText(profile.headline)).toBeInTheDocument();
     expect(screen.getByText(profile.pitch)).toBeInTheDocument();
     expect(screen.getByText("Open to contract roles")).toBeInTheDocument();

@@ -165,12 +165,12 @@ test.describe("quick menu", () => {
   });
 });
 
-test("sidebar h1 stays visible after scrolling to #contact (desktop)", async ({ page }, info) => {
+test("sidebar name stays visible after scrolling to #contact (desktop)", async ({ page }, info) => {
   test.skip(!isDesktop(info), "desktop only");
   await page.goto("./");
   await page.locator("#contact").scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect(page.locator("h1")).toBeInViewport();
+  await expect(page.locator("header p").first()).toBeInViewport();
 });
 
 test("scroll-spy marks the section in view with aria-current", async ({ page }) => {
@@ -271,10 +271,50 @@ test.describe("stack strip and sidebar spacing", () => {
     test.skip(!isDesktop(info), "desktop only");
     await page.goto("./");
     const first = await page.getByRole("list", { name: "Primary stack" }).getByRole("listitem").first().boundingBox();
-    const pitch = await page.locator("header p").nth(1).boundingBox();
+    const pitch = await page.locator("header p").nth(2).boundingBox();
     expect(Math.abs(first!.x - pitch!.x)).toBeLessThanOrEqual(1);
     const k = await page.locator("header").getByRole("button", { name: "Open quick menu" }).boundingBox();
     const email = await page.locator("header").getByRole("link", { name: "Email" }).boundingBox();
     expect(email!.y - (k!.y + k!.height)).toBeGreaterThanOrEqual(16);
+  });
+});
+
+test.describe("depth hero", () => {
+  test("hero, h1 and avatar are visible; avatar loads under the base path", async ({ page }) => {
+    const avatar: number[] = [];
+    page.on("response", (r) => {
+      if (r.url().includes("/portfolio/avatar/")) avatar.push(r.status());
+    });
+    await page.goto("./", { waitUntil: "networkidle" });
+    await expect(page.locator(".depth-hero")).toBeVisible();
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator(".depth-hero h1")).toBeVisible();
+    const img = page.getByRole("img", { name: "Photo of Sainarayan Rajasekaran" });
+    await expect(img).toBeVisible();
+    expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    expect(avatar.length).toBeGreaterThan(0);
+    expect(avatar.every((s) => s === 200)).toBe(true);
+    const box = (await page.locator(".depth-hero").boundingBox())!;
+    expect(box.height).toBeLessThanOrEqual(900);
+  });
+
+  test("giant name is aria-hidden and the h1 is not covered by the person", async ({ page }) => {
+    await page.goto("./");
+    await expect(page.locator(".depth-hero__bigname")).toHaveAttribute("aria-hidden", "true");
+    const topEl = await page.locator(".depth-hero h1").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + 4, r.top + r.height / 2);
+      return !!hit && (hit === el || el.contains(hit));
+    });
+    expect(topEl).toBe(true);
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("hero h1 and image are visible", async ({ page }) => {
+      await page.goto("./");
+      await expect(page.locator(".depth-hero h1")).toBeVisible();
+      await expect(page.getByRole("img", { name: "Photo of Sainarayan Rajasekaran" })).toBeVisible();
+    });
   });
 });

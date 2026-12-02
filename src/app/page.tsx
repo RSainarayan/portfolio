@@ -10,30 +10,36 @@ import { Education } from "@/components/sections/Education";
 import { BuiltWith } from "@/components/sections/BuiltWith";
 import { Contact } from "@/components/sections/Contact";
 import { CursorGlow } from "@/components/ui/CursorGlow";
+import { DepthHero } from "@/components/sections/DepthHero";
 import { Footer } from "@/components/sections/Footer";
 
 export default function Home() {
   return (
-    <div className="mx-auto max-w-6xl px-6 lg:flex lg:gap-16">
+    <div>
       <CursorGlow />
       <CommandMenu />
       <TopBar>
         <CommandMenuTrigger />
       </TopBar>
-      <Sidebar>
-        <CommandMenuTrigger />
-      </Sidebar>
-      <div className="min-w-0 lg:w-[60%]">
-        <main id="main" className="lg:py-16">
-          <About />
-          <AiWork />
-          <Experience />
-          <Projects />
-          <Skills />
-          <Education />
-          <BuiltWith />
-          <Contact />
-        </main>
+      <main id="main">
+        <DepthHero />
+        <div className="mx-auto max-w-6xl px-6 lg:flex lg:gap-16">
+          <Sidebar>
+            <CommandMenuTrigger />
+          </Sidebar>
+          <div className="min-w-0 lg:w-[60%] lg:py-16">
+            <About />
+            <AiWork />
+            <Experience />
+            <Projects />
+            <Skills />
+            <Education />
+            <BuiltWith />
+            <Contact />
+          </div>
+        </div>
+      </main>
+      <div className="mx-auto max-w-6xl px-6">
         <Footer />
       </div>
     </div>
