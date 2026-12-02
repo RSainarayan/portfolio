@@ -8,16 +8,13 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     env:
       CI: "true"
     steps:
@@ -48,16 +45,13 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
-      - name: Configure Pages
-        if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@v5
-
       - name: Build static export
         run: npm run build
         env:
           PAGES_BASE_PATH: /portfolio
 
       - run: npm run check:out
+      # Harmless safeguard: stop GitHub from running Jekyll over the export.
       - run: touch out/.nojekyll
 
       - name: Upload Pages artifact
@@ -70,6 +64,13 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
