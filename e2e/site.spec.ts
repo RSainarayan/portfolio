@@ -112,6 +112,26 @@ test.describe("theme toggle", () => {
   });
 });
 
+test.describe("theme toggle stays in sync with the quick menu", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("quick menu Toggle theme updates the visible button", async ({ page }) => {
+    await page.goto("./");
+    await expect(toggle(page)).toHaveAttribute("aria-label", "Switch to light theme");
+    await trigger(page).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("combobox").fill("Toggle dark / light theme");
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => theme(page)).toBe("light");
+    await expect(toggle(page)).toHaveAttribute("aria-label", "Switch to dark theme");
+    await toggle(page).click();
+    await expect.poll(() => theme(page)).toBe("dark");
+    await expect(toggle(page)).toHaveAttribute("aria-label", "Switch to light theme");
+  });
+});
+
 test.describe("quick menu", () => {
   test("Ctrl+K opens, navigates to a section, Escape restores focus", async ({ page }) => {
     await page.goto("./");

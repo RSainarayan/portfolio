@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getEffectiveTheme, setTheme, themeInitScript } from "./theme";
+import { getEffectiveTheme, setTheme, themeInitScript, THEME_CHANGE_EVENT } from "./theme";
 
 function win(light: boolean) {
   return { matchMedia: () => ({ matches: light }) } as unknown as Window;
@@ -52,6 +52,22 @@ describe("setTheme", () => {
     const d = freshDoc();
     expect(() => setTheme("light", d, fakeStorage(null, true))).not.toThrow();
     expect(d.documentElement.dataset.theme).toBe("light");
+  });
+});
+
+describe("setTheme event", () => {
+  it("dispatches theme-change on window with the new theme", () => {
+    const seen: string[] = [];
+    const on = (e: Event) => seen.push((e as CustomEvent<string>).detail);
+    window.addEventListener(THEME_CHANGE_EVENT, on);
+    try {
+      setTheme("light", document, null);
+      setTheme("dark", document, null);
+    } finally {
+      window.removeEventListener(THEME_CHANGE_EVENT, on);
+    }
+    expect(THEME_CHANGE_EVENT).toBe("theme-change");
+    expect(seen).toEqual(["light", "dark"]);
   });
 });
 
