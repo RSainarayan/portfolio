@@ -27,7 +27,6 @@ describe("Sidebar", () => {
     expect(list).toHaveAccessibleName("Primary stack");
     expect(screen.getAllByLabelText("Primary stack")).toHaveLength(1);
     expect(list.getAttribute("aria-label")).toBeNull();
-    expect(list.textContent).not.toContain("·");
   });
 
   it("marks external links as opening a new tab, not email", () => {

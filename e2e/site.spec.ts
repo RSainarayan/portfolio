@@ -224,23 +224,27 @@ test.describe("without JavaScript", () => {
 });
 
 test.describe("stack strip and sidebar spacing", () => {
-  test("stack separators never start a line (mobile)", async ({ page }, info) => {
+  test("stack separators trail items and never lead a wrapped line (mobile)", async ({ page }, info) => {
     test.skip(isDesktop(info), "mobile only");
+    // Narrow enough that the six items must wrap onto several visual lines.
+    await page.setViewportSize({ width: 280, height: 740 });
     await page.goto("./");
     const items = page.getByRole("list", { name: "Primary stack" }).getByRole("listitem");
     expect(await items.count()).toBe(6);
-    const lefts = await items.evaluateAll((els) =>
+    const info2 = await items.evaluateAll((els) =>
       els.map((el) => ({
-        left: el.getBoundingClientRect().left,
-        sep: getComputedStyle(el, "::after").content,
-        text: el.textContent?.trim() ?? "",
+        top: Math.round(el.getBoundingClientRect().top),
+        before: getComputedStyle(el, "::before").content,
+        after: getComputedStyle(el, "::after").content,
       })),
     );
-    const listLeft = await page.getByRole("list", { name: "Primary stack" }).evaluate((el) => el.getBoundingClientRect().left);
-    for (const it of lefts) expect(it.text.startsWith("·")).toBe(false);
-    // every line-starting item sits flush with the list, so no separator leads a line
-    expect(Math.min(...lefts.map((l) => l.left))).toBeCloseTo(listLeft, 0);
-    expect(lefts.slice(0, -1).every((l) => l.sep.includes("·"))).toBe(true);
+    expect(new Set(info2.map((i) => i.top)).size).toBeGreaterThanOrEqual(2);
+    // No item may carry a leading separator; every item but the last carries a trailing one.
+    for (const [i, it] of info2.entries()) {
+      expect(["none", "normal"]).toContain(it.before);
+      if (i < info2.length - 1) expect(it.after).toContain("·");
+      else expect(["none", "normal"]).toContain(it.after);
+    }
   });
 
   test("stack aligns with pitch; buttons have clear spacing (desktop)", async ({ page }, info) => {
@@ -249,7 +253,7 @@ test.describe("stack strip and sidebar spacing", () => {
     const first = await page.getByRole("list", { name: "Primary stack" }).getByRole("listitem").first().boundingBox();
     const pitch = await page.locator("header p").nth(1).boundingBox();
     expect(Math.abs(first!.x - pitch!.x)).toBeLessThanOrEqual(1);
-    const k = await page.locator("header").getByRole("button").first().boundingBox();
+    const k = await page.locator("header").getByRole("button", { name: "Open quick menu" }).boundingBox();
     const email = await page.locator("header").getByRole("link", { name: "Email" }).boundingBox();
     expect(email!.y - (k!.y + k!.height)).toBeGreaterThanOrEqual(16);
   });
