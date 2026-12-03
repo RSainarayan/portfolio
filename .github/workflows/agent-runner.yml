@@ -97,7 +97,8 @@ jobs:
 
       - name: Tests
         env:
-          PRIVACY_BLOCKLIST: ${{ secrets.PRIVACY_BLOCKLIST }}
+          # Agent-edited code must never see the blocklist secret; CI=false skips the real-corpus privacy gate here (deploy.yml enforces it).
+          CI: "false"
         run: |
           set -euo pipefail
           npm test

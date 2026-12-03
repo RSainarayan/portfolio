@@ -56,7 +56,7 @@ every task: tick the task, set the next task, and refresh "Current state".
   `HowIAnswered.tsx`, and AI mode in `ChatHero.tsx`. `NEXT_PUBLIC_CHAT_URL` (build-time) controls AI mode: unset = phase-1
   scripted free text; set = free text goes to the worker, chips stay scripted, failures fall back to the scripted answer
   with "Scripted answer (AI unavailable)". Timers: 8 s to the first event of any kind, 20 s idle between events, 45 s total
-  (`FIRST_EVENT_MS`, `IDLE_MS`, `TOTAL_MS`). The e2e build sets `NEXT_PUBLIC_CHAT_URL=http://localhost:4173/chat-mock`
+  (`FIRST_EVENT_MS`, `IDLE_MS`, `TOTAL_MS`). The e2e build sets `NEXT_PUBLIC_CHAT_URL=http://localhost:4174/chat-mock`
   in `playwright.config.ts`; `e2e/chat-ai.spec.ts` mocks it with `page.route`.
 - Task 8 added `chat-worker/evals/` (`cases.ts` 38 cases, `check.ts` deterministic checks + prices, `run.ts`, `eval.test.ts`).
   `npm run eval -- --dry` is network-free (real keyword retrieval, mocked runners) and runs inside `npx vitest run`.
@@ -99,10 +99,15 @@ Actions are pinned by major tag like `deploy.yml` (no SHAs). Nothing was run or 
 9. Run "Deploy chat worker" (Actions, Run workflow, from `main`). It fetches the GitHub project data fresh and runs the
    corpus privacy gate (`src/lib/corpus.privacy.test.ts`) before deploying, so committing the refreshed `github.generated.json` is optional. Re-runs upsert
    vectors; they do not delete removed passages, so if passages were removed, run
-   `npx wrangler vectorize delete portfolio-cv` and the create command (step 5) first. Note the `*.workers.dev` URL.
-10. Local demo with `NEXT_PUBLIC_CHAT_URL=<worker url> npm run build` and approve.
+   `npx wrangler vectorize delete portfolio-cv` and the create command (step 5) first. Note the `*.workers.dev` URL; the chat endpoint is that URL plus `/chat`
+   (for example `https://<name>.<subdomain>.workers.dev/chat`). The worker returns 404 for any other path.
+10. Local demo: the deployed worker rejects `http://localhost:3000` (production CORS), so run the worker locally with
+    `cd chat-worker && npx wrangler dev --var ALLOW_LOCALHOST:1`, with the API keys in an untracked
+    `chat-worker/.dev.vars` (git-ignored). Then run the site with
+    `NEXT_PUBLIC_CHAT_URL=http://localhost:8787/chat npm run dev`. Approve the demo, including the copy for
+    "(stopped)" and "(answer cut short)". Do not uncomment `ALLOW_LOCALHOST` in `wrangler.toml`.
 11. Only then set the repository variable `CHAT_URL` (Settings, Secrets and variables, Actions, Variables) to the
-    worker URL and push to `main`. Unset or empty `CHAT_URL` keeps the site scripted.
+    worker URL including `/chat` (`https://<name>.<subdomain>.workers.dev/chat`) and push to `main`. Unset or empty `CHAT_URL` keeps the site scripted.
 
 ## Automatic runners
 
@@ -135,8 +140,8 @@ files. Keys go into GitHub or Worker secrets.
 2. Gemini: create an API key with a spending limit.
 3. Cloudflare: create a free account and an API token for Workers.
 4. GitHub secrets: `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`,
-   `CLOUDFLARE_API_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`. GitHub variable:
-   `CHAT_URL`.
+   `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLAUDE_CODE_OAUTH_TOKEN`. GitHub variable:
+   `CHAT_URL` (the worker URL ending in `/chat`).
 5. Repo allowlist: name the repos to show as project cards in
    `src/data/github.allowlist.json` (Task 3).
 6. Network access: the cloud session needs `api.anthropic.com`, the Gemini
