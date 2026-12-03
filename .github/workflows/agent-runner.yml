@@ -96,6 +96,8 @@ jobs:
           prompt: ${{ steps.prep.outputs.implementer }}
 
       - name: Tests
+        env:
+          PRIVACY_BLOCKLIST: ${{ secrets.PRIVACY_BLOCKLIST }}
         run: |
           set -euo pipefail
           npm test
