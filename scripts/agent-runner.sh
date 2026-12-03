@@ -189,21 +189,25 @@ The reviewer found blocking issues. Read ${RUN_DIR}/task-${task_id}-review.out.j
 
   # Tick the task if the agent has not already.
   if grep -q "^- \[ \] Task ${task_id}: " HANDOFF.md; then
-    sed -i "s/^- \[ \] Task ${task_id}: /- [x] Task ${task_id}: /" HANDOFF.md
+    sed -i "s/^- \[ \] Task ${task_id}: /- [x] Task ${task_id}: /" HANDOFF.md || return 1
   fi
   # Tracked changes only. Untracked files are listed for the owner to review and add.
-  git add -u
+  git add -u || return 1
   if ! git diff --cached --quiet; then
     git commit -q -m "chore: complete Task ${task_id} via agent runner" \
       -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01PUN7uSsKGViGu9CqpVnkSM" || return $?
   fi
-  untracked="$(git ls-files --others --exclude-standard)"
+  untracked="$(git ls-files --others --exclude-standard)" || return 1
   if [ -n "$untracked" ]; then
     echo "Untracked files NOT committed; review and add them yourself:"
     printf '%s\n' "$untracked"
   fi
   echo "== Task ${task_id} done on $(branch). Review it, then merge or push yourself."
+  if [ "$USING_GEMINI" -eq 1 ]; then
+    echo "Task ${task_id} completed on ${GEMINI_BRANCH} by Gemini - review and merge it into ${CLAUDE_BRANCH}, then re-run."
+    return 4
+  fi
 }
 
 while :; do
@@ -212,6 +216,7 @@ while :; do
   rc=$?
   set -e
   [ "$rc" -eq 3 ] && exit 0
+  [ "$rc" -eq 4 ] && exit 0
   [ "$rc" -ne 0 ] && exit "$rc"
   [ "$LOOP" -eq 1 ] || exit 0
 done

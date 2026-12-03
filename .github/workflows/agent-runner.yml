@@ -120,7 +120,9 @@ jobs:
       # Claude implemented but its review failed: keep Claude's commits on ai-chat and
       # run Gemini as review-only (no edits, default approval mode, prompt says review only).
       - name: Reviewer (Gemini, review-only)
+        id: gemini_review
         if: steps.claude.outcome == 'success' && steps.claude_review.outcome == 'failure'
+        continue-on-error: true
         uses: google-github-actions/run-gemini-cli@07d4f8d2ee4a891b5e2541e0ea2c78536ed7147d
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
@@ -135,6 +137,10 @@ jobs:
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           prompt: ${{ steps.prep.outputs.reviewer }}
+
+      - name: Note failed review
+        if: steps.gemini_review.outcome == 'failure'
+        run: echo "::warning::Both Claude and Gemini reviews failed; pushing Claude's commits unreviewed. Review manually."
 
       # ---- Push only the agent branch that was used ----
       - name: Push agent branch
