@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildCorpus, buildCorpusFrom, CORE_ID, type GithubData } from "./corpus";
+import { parseGithubData, buildCorpus, buildCorpusFrom, CORE_ID, type GithubData } from "./corpus";
 import { profile } from "../data/profile";
 import { experience } from "../data/experience";
 import { loadBlocklist, blockedPatternIndexes } from "../../scripts/privacy-blocklist.mjs";
@@ -14,7 +14,7 @@ const fixture: GithubData = {
       url: "https://github.com/RSainarayan/demo-repo",
     },
   ],
-  commits: { total: 123, windowDays: 90 },
+  commits: { total: 137, perRepo: { "demo-repo": 137 }, firstDate: "2025-01-10", lastDate: "2026-11-30", topLanguages: ["TypeScript", "Python"] },
   generatedAt: "2026-12-03T00:00:00Z",
 };
 
@@ -23,7 +23,7 @@ describe("corpus", () => {
     const core = buildCorpus().filter((p) => p.kind === "core");
     expect(core).toHaveLength(1);
     expect(core[0].id).toBe(CORE_ID);
-    for (const s of [profile.name, profile.headline, "Technical Lead", profile.availability, "Melbourne"]) {
+    for (const s of [profile.name, profile.headline, experience[0].role, profile.availability, "Melbourne"]) {
       expect(core[0].text).toContain(s);
     }
   });
@@ -69,10 +69,24 @@ describe("corpus", () => {
       "demo-repo: A demo repository. Languages: TypeScript, Python. Topics: ai, rag. https://github.com/RSainarayan/demo-repo",
     );
     const commits = corpus.find((p) => p.id === "commits")!;
-    expect(commits.text).toContain("123");
+    expect(commits.text).toBe(
+      "GitHub activity: 137 commits across approved public repositories between 2025-01-10 and 2026-11-30; most-used languages: TypeScript, Python.",
+    );
+    expect(commits.text).not.toContain("perRepo");
   });
 
   it("omits the commits passage when commits is null", () => {
     expect(buildCorpusFrom({ github: { repos: [], commits: null, generatedAt: null } }).some((p) => p.id === "commits")).toBe(false);
+  });
+
+  it("omits empty parts of repo passages", () => {
+    const c = buildCorpusFrom({
+      github: { repos: [{ name: "x", description: null, languages: [], topics: [], url: "https://github.com/a/x" }], commits: null, generatedAt: null },
+    });
+    expect(c.find((p) => p.id === "repo-x")!.text).toBe("x. https://github.com/a/x");
+  });
+
+  it("rejects malformed generated data", () => {
+    expect(() => parseGithubData({ repos: [{ name: 1 }], commits: null, generatedAt: null })).toThrow(/malformed/);
   });
 });

@@ -18,19 +18,69 @@ export interface Passage {
 
 export interface GithubRepo {
   name: string;
-  description: string;
+  description: string | null;
   languages: string[];
   topics: string[];
   url: string;
 }
+export interface GithubCommits {
+  total: number;
+  perRepo: Record<string, number>;
+  firstDate: string;
+  lastDate: string;
+  topLanguages: string[];
+}
 export interface GithubData {
   repos: GithubRepo[];
-  commits: { total: number; windowDays?: number } | null;
+  commits: GithubCommits | null;
   generatedAt: string | null;
 }
 /** Everything the corpus is built from. `profile.email` is deliberately not read. */
 export interface CorpusData {
   github: GithubData;
+}
+
+const isStrArr = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x) => typeof x === "string");
+
+function isRepo(r: unknown): r is GithubRepo {
+  if (typeof r !== "object" || r === null) return false;
+  const o = r as Record<string, unknown>;
+  return (
+    typeof o.name === "string" &&
+    (o.description === null || typeof o.description === "string") &&
+    isStrArr(o.languages) &&
+    isStrArr(o.topics) &&
+    typeof o.url === "string"
+  );
+}
+
+function isCommits(c: unknown): c is GithubCommits {
+  if (typeof c !== "object" || c === null) return false;
+  const o = c as Record<string, unknown>;
+  return (
+    typeof o.total === "number" &&
+    typeof o.perRepo === "object" &&
+    o.perRepo !== null &&
+    typeof o.firstDate === "string" &&
+    typeof o.lastDate === "string" &&
+    isStrArr(o.topLanguages)
+  );
+}
+
+export function parseGithubData(raw: unknown): GithubData {
+  const o = raw as Record<string, unknown> | null;
+  if (
+    typeof o !== "object" ||
+    o === null ||
+    !Array.isArray(o.repos) ||
+    !o.repos.every(isRepo) ||
+    !(o.commits === null || isCommits(o.commits)) ||
+    !(o.generatedAt === null || typeof o.generatedAt === "string")
+  ) {
+    throw new Error("github.generated.json is malformed (expected GithubData shape)");
+  }
+  return o as unknown as GithubData;
 }
 
 export const CORE_ID = "core";
@@ -90,18 +140,25 @@ export function buildCorpusFrom(data: CorpusData): Passage[] {
       id: `repo-${r.name}`,
       kind: "repo",
       sectionId: "projects",
-      text: `${r.name}: ${r.description}. Languages: ${list(r.languages)}. Topics: ${list(r.topics)}. ${r.url}`,
+      text: [
+        r.description ? `${r.name}: ${r.description.replace(/\.$/, "")}.` : `${r.name}.`,
+        r.languages.length ? `Languages: ${list(r.languages)}.` : "",
+        r.topics.length ? `Topics: ${list(r.topics)}.` : "",
+        r.url,
+      ]
+        .filter(Boolean)
+        .join(" "),
     }),
   );
 
   const c = data.github.commits;
   if (c) {
-    const window = c.windowDays ? ` over the last ${c.windowDays} days` : "";
+    const langs = c.topLanguages.length ? `; most-used languages: ${list(c.topLanguages)}` : "";
     out.push({
       id: "commits",
       kind: "commits",
       sectionId: "projects",
-      text: `GitHub activity — ${c.total} commits${window} across the public repositories.`,
+      text: `GitHub activity: ${c.total} commits across approved public repositories between ${c.firstDate} and ${c.lastDate}${langs}.`,
     });
   }
 
@@ -109,5 +166,5 @@ export function buildCorpusFrom(data: CorpusData): Passage[] {
 }
 
 export function buildCorpus(): Passage[] {
-  return buildCorpusFrom({ github: githubGenerated as GithubData });
+  return buildCorpusFrom({ github: parseGithubData(githubGenerated) });
 }
