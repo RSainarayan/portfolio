@@ -6,6 +6,7 @@ import { parseGithubData, type GithubRepo } from "@/lib/corpus";
 const HIGHLIGHT_CLASS = "project-highlight";
 const HIGHLIGHT_MS = 4_000;
 const sectionIds = new Set(navItems.map((n) => n.id));
+let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 const slugs = new Set(projects.map((p) => p.slug));
 
 function scrollTo(id: string) {
@@ -30,7 +31,8 @@ export function showProject(id: unknown) {
   const card = document.querySelector(`[data-project="${slug}"]`);
   if (!card) return;
   card.classList.add(HIGHLIGHT_CLASS);
-  setTimeout(() => card.classList.remove(HIGHLIGHT_CLASS), HIGHLIGHT_MS);
+  clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => card.classList.remove(HIGHLIGHT_CLASS), HIGHLIGHT_MS);
 }
 
 /** `show_project` for `repo-<name>`: the repo from the generated data, or null (ignore). */

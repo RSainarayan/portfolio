@@ -42,9 +42,9 @@ test("section anchors exist and nav links point to them", async ({ page }) => {
   for (const id of SECTIONS) {
     await expect(page.locator(`#${id}`)).toHaveCount(1);
   }
-  const hrefs = await page.locator("nav a[href^='#']").evaluateAll((els) =>
-    els.map((e) => e.getAttribute("href") as string),
-  );
+  const hrefs = await page
+    .locator("nav a[href^='#']")
+    .evaluateAll((els) => els.map((e) => e.getAttribute("href") as string));
   expect(hrefs.length).toBeGreaterThan(0);
   for (const href of hrefs) {
     const id = href.slice(1);
@@ -66,9 +66,7 @@ for (const scheme of ["dark", "light"] as const) {
       await page.emulateMedia({ reducedMotion: "reduce" }); // animations are disabled under reduced motion
       await page.goto("./", { waitUntil: "networkidle" });
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-      expect(
-        results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
-      ).toEqual([]);
+      expect(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) }))).toEqual([]);
     });
   });
 }
@@ -79,7 +77,10 @@ const isDesktop = (info: { project: { name: string } }) => info.project.name ===
 const theme = (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.getAttribute("data-theme"));
 const toggle = (page: import("@playwright/test").Page) =>
-  page.getByRole("button", { name: /^Switch to (light|dark) theme$/ }).locator("visible=true").first();
+  page
+    .getByRole("button", { name: /^Switch to (light|dark) theme$/ })
+    .locator("visible=true")
+    .first();
 const trigger = (page: import("@playwright/test").Page) =>
   page.getByRole("button", { name: "Open quick menu" }).locator("visible=true");
 
@@ -149,12 +150,8 @@ test.describe("quick menu", () => {
     await page.keyboard.press("Enter");
     await expect(dialog).toHaveCount(0);
     const heading = page.locator("#experience-heading");
-    await expect
-      .poll(async () => (await heading.boundingBox())?.y ?? -1, { timeout: 5000 })
-      .toBeGreaterThanOrEqual(0);
-    await expect
-      .poll(async () => (await heading.boundingBox())?.y ?? 9999, { timeout: 5000 })
-      .toBeLessThanOrEqual(200);
+    await expect.poll(async () => (await heading.boundingBox())?.y ?? -1, { timeout: 5000 }).toBeGreaterThanOrEqual(0);
+    await expect.poll(async () => (await heading.boundingBox())?.y ?? 9999, { timeout: 5000 }).toBeLessThanOrEqual(200);
 
     await trigger(page).focus();
     await page.keyboard.press("Control+k");
@@ -178,7 +175,9 @@ test("scroll-spy marks the section in view with aria-current", async ({ page }) 
   await page.evaluate(() => document.getElementById("projects")!.scrollIntoView());
   const link = page.locator("nav[aria-label='Sections'] a[href='#projects']").locator("visible=true");
   await expect(link).toHaveAttribute("aria-current", "true");
-  await expect(page.locator("nav[aria-label='Sections'] a[aria-current='true']").locator("visible=true")).toHaveCount(1);
+  await expect(page.locator("nav[aria-label='Sections'] a[aria-current='true']").locator("visible=true")).toHaveCount(
+    1,
+  );
 });
 
 test("top bar link scroll lands below the sticky bar (mobile)", async ({ page }, info) => {
@@ -188,9 +187,7 @@ test("top bar link scroll lands below the sticky bar (mobile)", async ({ page },
   const barH = (await bar.boundingBox())!.height;
   await page.locator("nav[aria-label='Sections'] a[href='#experience']").locator("visible=true").click();
   const heading = page.locator("#experience-heading");
-  await expect
-    .poll(async () => (await heading.boundingBox())?.y ?? -1, { timeout: 5000 })
-    .toBeGreaterThanOrEqual(barH);
+  await expect.poll(async () => (await heading.boundingBox())?.y ?? -1, { timeout: 5000 }).toBeGreaterThanOrEqual(barH);
   const { sw, cw } = await page.evaluate(() => ({
     sw: document.documentElement.scrollWidth,
     cw: document.documentElement.clientWidth,
@@ -226,9 +223,7 @@ for (const scheme of ["dark", "light"] as const) {
       await trigger(page).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-      expect(
-        results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
-      ).toEqual([]);
+      expect(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) }))).toEqual([]);
     });
   });
 }
@@ -335,6 +330,21 @@ test.describe("chat hero", () => {
     expect(sw).toBeLessThanOrEqual(cw);
   });
 
+  test("production build: free text stays scripted, no chat request, scripted note", async ({ page }) => {
+    const chatCalls: string[] = [];
+    page.on("request", (r) => {
+      if (/chat-mock/.test(r.url())) chatCalls.push(r.url());
+    });
+    await page.goto("./", { waitUntil: "networkidle" });
+    await ask(page).fill("how can I contact you");
+    await ask(page).press("Enter");
+    const log = page.getByRole("log");
+    await expect(log.getByRole("link", { name: /LinkedIn/ })).toBeVisible();
+    await expect(page.getByText("Answers come from my CV — no AI yet.")).toBeVisible();
+    await expect(page.getByText("Scripted answer (AI unavailable)")).toHaveCount(0);
+    expect(chatCalls).toEqual([]);
+  });
+
   test("a topic chip answers and Clear chat empties the log", async ({ page }) => {
     await page.goto("./", { waitUntil: "networkidle" });
     await page.locator(".chat-hero").getByRole("button", { name: "Projects" }).click();
@@ -355,9 +365,7 @@ test.describe("chat hero", () => {
         await ask(page).press("Enter");
         await expect(page.getByRole("log").getByText("I can answer about my work")).toBeVisible();
         const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-        expect(
-          results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
-        ).toEqual([]);
+        expect(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) }))).toEqual([]);
       });
     });
   }

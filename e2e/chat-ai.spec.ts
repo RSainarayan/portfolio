@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-// The e2e build is made with NEXT_PUBLIC_CHAT_URL=http://localhost:4173/chat-mock (playwright.config.ts).
+// The e2e build is made with NEXT_PUBLIC_CHAT_URL=http://localhost:4174/chat-mock (second build and server in playwright.config.ts).
 const CHAT = "**/chat-mock";
 
 const ndjson = (events: object[]) => events.map((e) => JSON.stringify(e)).join("\n") + "\n";

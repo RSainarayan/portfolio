@@ -35,7 +35,7 @@ interface Exchange {
   ai?: AiState;
 }
 
-/** Applies one worker event to an answer. UI tools act on the page as a side effect. */
+/** Pure: applies one worker event to an answer. Page side effects live in `runTool`. */
 function reduceAi(ai: AiState, e: ChatEvent): AiState {
   switch (e.type) {
     case "meta":
@@ -48,13 +48,9 @@ function reduceAi(ai: AiState, e: ChatEvent): AiState {
       if (!e.ok) return ai;
       const input = (typeof e.input === "object" && e.input !== null ? e.input : {}) as { id?: unknown };
       const tools = ai.tools.includes(e.name) ? ai.tools : [...ai.tools, e.name];
-      if (e.name === "open_section") {
-        openSection(input.id);
-        return { ...ai, tools };
-      }
+      if (e.name === "open_section") return { ...ai, tools };
       if (e.name === "show_contact") return { ...ai, tools, contact: true };
       if (e.name === "show_project") {
-        showProject(input.id);
         const repo = repoFor(input.id);
         return repo && !ai.repos.some((r) => r.name === repo.name)
           ? { ...ai, tools, repos: [...ai.repos, repo] }
@@ -65,6 +61,14 @@ function reduceAi(ai: AiState, e: ChatEvent): AiState {
     default:
       return ai;
   }
+}
+
+/** Page side effects of a UI tool call. Called once per event, never inside a state updater. */
+function runTool(e: ChatEvent) {
+  if (e.type !== "tool" || !e.ok) return;
+  const id = typeof e.input === "object" && e.input !== null ? (e.input as { id?: unknown }).id : undefined;
+  if (e.name === "open_section") openSection(id);
+  else if (e.name === "show_project") showProject(id);
 }
 
 const chipClass =
@@ -157,9 +161,15 @@ export function ChatHero() {
       contact: false,
     };
     setLog((prev) => [...prev, { id, question, topic: routeQuestion(question), ai }].slice(-MAX_EXCHANGES));
-    void streamAnswer(url, { question, history }, (e) => patch(id, (a) => reduceAi(a, e)), ctrl.signal).then((r) =>
-      patch(id, (a) => ({ ...a, status: r })),
-    );
+    void streamAnswer(
+      url,
+      { question, history },
+      (e) => {
+        runTool(e);
+        patch(id, (a) => reduceAi(a, e));
+      },
+      ctrl.signal,
+    ).then((r) => patch(id, (a) => ({ ...a, status: r })));
   };
 
   const onSubmit = (e: FormEvent) => {
@@ -276,7 +286,13 @@ export function ChatHero() {
                 </button>
               </div>
             ) : null}
-            <div role="log" aria-live="polite" aria-label="Chat" className={log.length ? "space-y-4 p-4" : undefined}>
+            <div
+              role="log"
+              aria-live="polite"
+              aria-busy={streaming}
+              aria-label="Chat"
+              className={log.length ? "space-y-4 p-4" : undefined}
+            >
               {log.map((x, i) => {
                 const t = topics.find((c) => c.id === x.topic);
                 return (

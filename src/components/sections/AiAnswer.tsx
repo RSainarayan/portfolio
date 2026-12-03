@@ -5,7 +5,7 @@ import { ExternalLink } from "@/components/ui/ExternalLink";
 import { HowIAnswered, type Trace } from "@/components/sections/HowIAnswered";
 
 export interface AiState {
-  status: "streaming" | "ok" | "partial" | "fallback";
+  status: "streaming" | "ok" | "partial" | "fallback" | "aborted";
   text: string;
   model?: string;
   tools: string[];
@@ -44,12 +44,14 @@ function RepoCard({ repo }: { repo: GithubRepo }): ReactNode {
       <p className="font-semibold text-ink">{repo.name}</p>
       {repo.description ? <p>{repo.description}</p> : null}
       {repo.languages.length ? <p className="text-xs">{repo.languages.join(" · ")}</p> : null}
-      <ExternalLink
-        href={repo.url}
-        className="inline-flex items-center gap-1 text-sm font-medium text-accent underline underline-offset-4"
-      >
-        View on GitHub
-      </ExternalLink>
+      {repo.url.startsWith("https://github.com/") ? (
+        <ExternalLink
+          href={repo.url}
+          className="inline-flex items-center gap-1 text-sm font-medium text-accent underline underline-offset-4"
+        >
+          View on GitHub
+        </ExternalLink>
+      ) : null}
     </div>
   );
 }
@@ -57,7 +59,7 @@ function RepoCard({ repo }: { repo: GithubRepo }): ReactNode {
 export function AiAnswer({ ai }: { ai: AiState }) {
   const blocks = parseBlocks(ai.text);
   return (
-    <div className="space-y-3" aria-busy={ai.status === "streaming"}>
+    <div className="space-y-3">
       {blocks.map((b, i) =>
         b.kind === "p" ? (
           <p key={i}>{b.text}</p>
@@ -70,6 +72,7 @@ export function AiAnswer({ ai }: { ai: AiState }) {
         ),
       )}
       {ai.status === "streaming" && !ai.text ? <p aria-hidden="true">…</p> : null}
+      {ai.status === "aborted" && !ai.text ? <p className="text-xs">(stopped)</p> : null}
       {ai.status === "partial" ? <p className="text-xs">(answer cut short)</p> : null}
       {ai.repos.map((r) => (
         <RepoCard key={r.name} repo={r} />

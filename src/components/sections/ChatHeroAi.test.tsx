@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +19,7 @@ function controlled() {
     response: new Response(body, { status: 200 }),
     push: (events: ChatEvent[]) => ctl.enqueue(enc.encode(lines(events))),
     end: () => ctl.close(),
+    fail: () => ctl.error(new DOMException("Aborted", "AbortError")),
   };
 }
 
@@ -198,5 +200,75 @@ describe("ChatHero AI mode", () => {
     const log = screen.getByRole("log");
     expect(await within(log).findByRole("link", { name: /LinkedIn/ })).toBeInTheDocument();
     expect(within(log).getByRole("link", { name: /GitHub/ })).toBeInTheDocument();
+  });
+
+  it("UI tool side effects fire exactly once per event, also under StrictMode", async () => {
+    const projects = document.createElement("section");
+    projects.id = "projects";
+    const card = document.createElement("div");
+    card.dataset.project = "fisher-app";
+    projects.append(card);
+    const about = document.createElement("section");
+    about.id = "about";
+    document.body.append(projects, about);
+    const scrollProjects = vi.fn();
+    const scrollAbout = vi.fn();
+    projects.scrollIntoView = scrollProjects;
+    about.scrollIntoView = scrollAbout;
+    const add = vi.spyOn(card.classList, "add");
+    const slug = (await import("@/data/projects")).projects[0].slug;
+    card.dataset.project = slug;
+    fetchMock.mockResolvedValue(
+      ok([
+        { type: "text", delta: "Look." },
+        { type: "tool", name: "open_section", input: { id: "about" }, ok: true },
+        { type: "tool", name: "show_project", input: { id: `project-${slug}` }, ok: true },
+        { type: "done" },
+      ]),
+    );
+    const user = userEvent.setup();
+    render(
+      <StrictMode>
+        <ChatHero />
+      </StrictMode>,
+    );
+    await user.type(screen.getByLabelText("Ask a question"), "show me{Enter}");
+    await waitFor(() => expect(scrollAbout).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(scrollProjects).toHaveBeenCalledTimes(1));
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    projects.remove();
+    about.remove();
+  });
+
+  it("a user cancellation (chip click mid-stream) keeps the text and shows no failure note", async () => {
+    const c = controlled();
+    fetchMock.mockImplementation(async (_u: unknown, init: RequestInit) => {
+      init.signal?.addEventListener("abort", () => c.fail());
+      return c.response;
+    });
+    const user = await ask("tell me more");
+    await act(async () => {
+      c.push([{ type: "text", delta: "Partial words" }]);
+    });
+    await screen.findByText("Partial words");
+    await user.click(screen.getByRole("button", { name: "Skills" }));
+    const log = screen.getByRole("log");
+    await waitFor(() => expect(log).toHaveAttribute("aria-busy", "false"));
+    expect(within(log).getByText("Partial words")).toBeInTheDocument();
+    expect(within(log).queryByText("Scripted answer (AI unavailable)")).toBeNull();
+    expect(within(log).queryByText("(answer cut short)")).toBeNull();
+  });
+
+  it("aria-busy is on the log while streaming", async () => {
+    const c = controlled();
+    fetchMock.mockResolvedValue(c.response);
+    await ask("hello there");
+    await waitFor(() => expect(screen.getByRole("log")).toHaveAttribute("aria-busy", "true"));
+    await act(async () => {
+      c.push([{ type: "done" }]);
+      c.end();
+    });
+    await waitFor(() => expect(screen.getByRole("log")).toHaveAttribute("aria-busy", "false"));
   });
 });

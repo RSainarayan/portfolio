@@ -13,14 +13,37 @@ export default defineConfig({
     launchOptions,
   },
   projects: [
-    { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
-    { name: "mobile-360", use: { viewport: { width: 360, height: 740 } } },
+    // Production build: NEXT_PUBLIC_CHAT_URL unset, free text stays scripted.
+    { name: "desktop", testIgnore: /chat-ai/, use: { viewport: { width: 1280, height: 800 } } },
+    { name: "mobile-360", testIgnore: /chat-ai/, use: { viewport: { width: 360, height: 740 } } },
+    // AI build: NEXT_PUBLIC_CHAT_URL set, worker mocked with page.route.
+    {
+      name: "ai-desktop",
+      testMatch: /chat-ai/,
+      use: { baseURL: "http://localhost:4174/portfolio/", viewport: { width: 1280, height: 800 } },
+    },
+    {
+      name: "ai-mobile-360",
+      testMatch: /chat-ai/,
+      use: { baseURL: "http://localhost:4174/portfolio/", viewport: { width: 360, height: 740 } },
+    },
   ],
+  // Two builds in turn (they share .next/out): AI build first, the production build last so
+  // that out/ is left as shipped. Both are then served, AI on 4174 and production on 4173.
   webServer: {
-    command:
-      "PAGES_BASE_PATH=/portfolio NEXT_PUBLIC_CHAT_URL=http://localhost:4173/chat-mock npm run build && rm -rf .e2e && mkdir -p .e2e/portfolio && cp -r out/. .e2e/portfolio && npx serve .e2e -l 4173",
+    command: [
+      "export PAGES_BASE_PATH=/portfolio",
+      "rm -rf .e2e .e2e-ai .next",
+      "NEXT_PUBLIC_CHAT_URL=http://localhost:4174/chat-mock npm run build",
+      "mkdir -p .e2e-ai/portfolio && cp -r out/. .e2e-ai/portfolio",
+      "rm -rf .next out",
+      "npm run build",
+      "mkdir -p .e2e/portfolio && cp -r out/. .e2e/portfolio",
+      "(npx serve .e2e-ai -l 4174 &)",
+      "npx serve .e2e -l 4173",
+    ].join(" && "),
     url: "http://localhost:4173/portfolio/",
     reuseExistingServer: !process.env.CI,
-    timeout: 240_000,
+    timeout: 480_000,
   },
 });

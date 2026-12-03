@@ -35,6 +35,7 @@ next-env.d.ts
 
 # e2e
 /.e2e/
+/.e2e-ai/
 /test-results/
 /playwright-report/
 

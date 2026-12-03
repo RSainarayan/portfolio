@@ -80,6 +80,79 @@ describe("streamAnswer", () => {
       await expect(p).resolves.toBe("fallback");
     });
 
+    it("idle guard fires 20 s after the first event when no text has arrived", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_u: unknown, init: RequestInit) => {
+          const body = new ReadableStream<Uint8Array>({
+            start(c) {
+              c.enqueue(enc.encode(JSON.stringify({ type: "passages", items: [] }) + "\n"));
+              init.signal?.addEventListener("abort", () => c.error(new DOMException("Aborted", "AbortError")));
+            },
+          });
+          return new Response(body, { status: 200 });
+        }),
+      );
+      let settled = false;
+      const p = streamAnswer("https://w.test", req, () => {}, new AbortController().signal);
+      void p.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(19_999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(p).resolves.toBe("fallback");
+    });
+
+    it("caps the whole answer at 45 s even while events keep arriving", async () => {
+      let push!: () => void;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_u: unknown, init: RequestInit) => {
+          const body = new ReadableStream<Uint8Array>({
+            start(c) {
+              push = () => c.enqueue(enc.encode(JSON.stringify({ type: "text", delta: "x" }) + "\n"));
+              init.signal?.addEventListener("abort", () => c.error(new DOMException("Aborted", "AbortError")));
+            },
+          });
+          return new Response(body, { status: 200 });
+        }),
+      );
+      let settled = false;
+      const p = streamAnswer("https://w.test", req, () => {}, new AbortController().signal);
+      void p.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(0);
+      for (let t = 0; t < 40_000; t += 10_000) {
+        push();
+        await vi.advanceTimersByTimeAsync(10_000);
+      }
+      push();
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(p).resolves.toBe("partial");
+    });
+
+    it("returns aborted when the caller cancels, keeping the events already delivered", async () => {
+      const got: ChatEvent[] = [];
+      const ctrl = new AbortController();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_u: unknown, init: RequestInit) => {
+          const body = new ReadableStream<Uint8Array>({
+            start(c) {
+              c.enqueue(enc.encode(JSON.stringify({ type: "text", delta: "Hi" }) + "\n"));
+              init.signal?.addEventListener("abort", () => c.error(new DOMException("Aborted", "AbortError")));
+            },
+          });
+          return new Response(body, { status: 200 });
+        }),
+      );
+      const p = streamAnswer("https://w.test", req, (e) => got.push(e), ctrl.signal);
+      await vi.advanceTimersByTimeAsync(10);
+      ctrl.abort();
+      await expect(p).resolves.toBe("aborted");
+      expect(got).toHaveLength(1);
+    });
+
     it("returns partial when the stream stalls after some text", async () => {
       vi.stubGlobal(
         "fetch",

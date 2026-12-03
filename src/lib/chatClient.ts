@@ -7,12 +7,13 @@ export const IDLE_MS = 20_000;
 /** Hard cap for one answer (Claude ~8 s, then a Gemini fallback, worst case ~33 s). */
 export const TOTAL_MS = 45_000;
 
-export type StreamResult = "ok" | "fallback" | "partial";
+export type StreamResult = "ok" | "fallback" | "partial" | "aborted";
 
 /**
  * POSTs the question and feeds NDJSON events to `onEvent`.
  * "ok": the worker sent `done` without an error. "partial": some text arrived but the
  * stream ended early, errored or timed out. "fallback": nothing usable arrived.
+ * "aborted": the caller cancelled (not a failure; show what arrived, no note).
  */
 export async function streamAnswer(
   url: string,
@@ -92,6 +93,7 @@ export async function streamAnswer(
     clearTimeout(cap);
     signal.removeEventListener("abort", onAbort);
   }
+  if (signal.aborted) return "aborted";
   if (done && !failed) return "ok";
   return gotText ? "partial" : "fallback";
 }

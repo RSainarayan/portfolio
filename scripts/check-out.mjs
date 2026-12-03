@@ -5,6 +5,26 @@ import { loadBlocklist, blockedPatternIndexes } from "./privacy-blocklist.mjs";
 const root = new URL("../out", import.meta.url).pathname;
 const binaryExt = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf)$/i;
 
+if (!existsSync(root)) {
+  console.error("check-out: out/ not found; run npm run build first");
+  process.exit(1);
+}
+
+// The e2e-only chat URL must never reach a shipped build (a real CHAT_URL is allowed).
+const testUrl = /chat-mock|localhost:41\d\d/;
+const leaks = [];
+(function walk(dir) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p);
+    else if (!binaryExt.test(name) && testUrl.test(readFileSync(p, "utf8"))) leaks.push(p);
+  }
+})(root);
+if (leaks.length) {
+  console.error("check-out: test chat URL (chat-mock / localhost) found in:\n" + leaks.join("\n"));
+  process.exit(1);
+}
+
 const patterns = loadBlocklist();
 if (!patterns.length) {
   if (process.env.CI === "true") {
