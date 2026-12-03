@@ -4,7 +4,7 @@ import type { Env } from "./index";
 import type { ChatEvent } from "../../src/lib/chatProtocol";
 
 const ORIGIN = "https://rsainarayan.github.io";
-const env = (o: Partial<Env> = {}) => ({ CHAT_ENABLED: "1", CHAT_PRIMARY: "claude", ...o }) as Env;
+const env = (o: Partial<Env> = {}) => ({ CHAT_ENABLED: "1", CHAT_PRIMARY: "claude", LIMITER: "memory", ...o }) as Env;
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   new Request("https://w.example/chat", {
     method: "POST",
@@ -87,6 +87,45 @@ describe("handler", () => {
     const h2 = createHandler({ limiter: { allow: async (ip) => (seen.push(ip), true) } });
     await h2(post({ question: "x" }, { "cf-connecting-ip": "" }), env());
     expect(seen[1]).toBe("unknown");
+  });
+  it("413 for oversized body", async () => {
+    const h = createHandler({ limiter: allow });
+    const r = await h(post({ question: "x", history: [], pad: "z".repeat(9000) }), env());
+    expect(r.status).toBe(413);
+    expect(r.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+  });
+  it("500 carries CORS and an NDJSON error", async () => {
+    const h = createHandler({ limiter: { allow: async () => { throw new Error("boom"); } } });
+    const r = await h(post({ question: "x" }), env());
+    expect(r.status).toBe(500);
+    expect(r.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    expect(await events(r)).toContainEqual({ type: "error", reason: "upstream" });
+  });
+  it("missing limiter binding -> 503", async () => {
+    const h = createHandler();
+    expect((await h(post({ question: "x" }), env({ LIMITER: undefined }))).status).toBe(503);
+  });
+  it("client cancel aborts the answer", async () => {
+    let signal!: AbortSignal;
+    let stopped = false;
+    const answer = async function* (_r: unknown, _e: unknown, s: AbortSignal): AsyncGenerator<ChatEvent> {
+      signal = s;
+      try {
+        yield { type: "text", delta: "a" };
+        await new Promise((res) => s.addEventListener("abort", res));
+        yield { type: "text", delta: "b" };
+      } finally {
+        stopped = true;
+      }
+    };
+    const h = createHandler({ answer, limiter: allow });
+    const r = await h(post({ question: "x" }), env());
+    const reader = r.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    await new Promise((res) => setTimeout(res, 10));
+    expect(signal.aborted).toBe(true);
+    expect(stopped).toBe(true);
   });
   it("404 for other paths, 405 for other methods", async () => {
     const h = createHandler({ limiter: allow });

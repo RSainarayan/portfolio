@@ -1,4 +1,5 @@
 import type { Env } from "./index";
+import type { LimiterDO } from "./limiterDO";
 
 export interface Limiter {
   allow(ip: string): Promise<boolean>;
@@ -19,11 +20,25 @@ export function memoryLimiter(cfg: LimitConfig = DEFAULT_LIMITS, now: () => numb
   const recent = new Map<string, number[]>();
   const daily = new Map<string, number[]>();
   let global: number[] = [];
+  let lastSweep = 0;
   const prune = (arr: number[], span: number, t: number) => arr.filter((x) => t - x < span);
 
   return {
     async allow(ip) {
       const t = now();
+      if (t - lastSweep > cfg.windowMs) {
+        lastSweep = t;
+        for (const [k, v] of daily) {
+          const kept = prune(v, DAY_MS, t);
+          if (kept.length) daily.set(k, kept);
+          else daily.delete(k);
+        }
+        for (const [k, v] of recent) {
+          const kept = prune(v, cfg.windowMs, t);
+          if (kept.length) recent.set(k, kept);
+          else recent.delete(k);
+        }
+      }
       const r = prune(recent.get(ip) ?? [], cfg.windowMs, t);
       const d = prune(daily.get(ip) ?? [], DAY_MS, t);
       global = prune(global, DAY_MS, t);
@@ -38,28 +53,20 @@ export function memoryLimiter(cfg: LimitConfig = DEFAULT_LIMITS, now: () => numb
   };
 }
 
-interface RateLimitBinding {
-  limit(opts: { key: string }): Promise<{ success: boolean }>;
-}
-
-/**
- * Adapter for Cloudflare's Rate Limiting binding (env.RATE_LIMITER).
- * verify against current Cloudflare docs before deploy (Task 10)
- */
-export function bindingLimiter(env: Env): Limiter {
-  const binding = (env as unknown as { RATE_LIMITER?: RateLimitBinding }).RATE_LIMITER;
+/** Limiter backed by the global LimiterDO (strict, shared across locations). */
+export function doLimiter(ns: DurableObjectNamespace<LimiterDO>): Limiter {
+  const stub = ns.get(ns.idFromName("global"));
   return {
     async allow(ip) {
-      if (!binding) return false; // misconfigured: fail closed
-      const { success } = await binding.limit({ key: ip });
-      return success;
+      return stub.allow(ip);
     },
   };
 }
 
 let sharedMemory: Limiter | undefined;
 
-export function chooseLimiter(env: Env): Limiter {
-  if (env.LIMITER === "binding") return bindingLimiter(env);
-  return (sharedMemory ??= memoryLimiter());
+/** "memory" only for tests/local dev; anything else (including unset) fails closed to the DO. */
+export function chooseLimiter(env: Env): Limiter | null {
+  if (env.LIMITER === "memory") return (sharedMemory ??= memoryLimiter());
+  return env.LIMITER_DO ? doLimiter(env.LIMITER_DO) : null;
 }
