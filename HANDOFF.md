@@ -18,7 +18,7 @@ every task: tick the task, set the next task, and refresh "Current state".
 - [x] Task 6: Model layer — Claude, Gemini, tools, fallback
 - [x] Task 7: Site client — streaming answers, tools, trace panel
 - [x] Task 8: Grounding and retrieval evals (dry mode done; live run owner-gated, Task 10)
-- [ ] Task 9: CI, deploy workflows and docs
+- [x] Task 9: CI, deploy workflows and docs
 - [ ] Task 10: Owner setup, local demo, deploy (owner-gated)
 
 ## Current state
@@ -69,8 +69,35 @@ every task: tick the task, set the next task, and refresh "Current state".
 
 ## Next task
 
-Task 9: CI, deploy workflows and docs. Plan section "Task 9". Run it by hand or with
-`scripts/agent-runner.sh` (see "Automatic runners" below).
+Task 10: owner setup, local demo and deploy (owner-gated; do not start without the owner). Checklist below.
+
+### Task 9 summary
+
+`deploy.yml` has a new `worker` job (npm ci, tests incl. eval --dry, tsc; no secrets) that `build` needs. The final
+site build runs `npm run github:data` (with `GITHUB_TOKEN`) then `rm -rf .next out && npm run build` with
+`NEXT_PUBLIC_CHAT_URL: ${{ vars.CHAT_URL }}` on that step only (e2e builds its own two builds, unaffected), then
+`check:out`. `chat-eval.yml` (dispatch + push to main on `chat-worker/**`, skips with a notice if keys are missing)
+and `chat-worker-deploy.yml` (dispatch only: tests, `wrangler deploy`, index-corpus, `vectorize insert`) are new.
+Actions are pinned by major tag like `deploy.yml` (no SHAs). Nothing was run or pushed.
+
+### Task 10 owner checklist
+
+1. Anthropic: create an API key; set the monthly spend limit to US$5 in the Anthropic console.
+2. Gemini: create a key on a paid-tier project (free tier: Google may use prompts to improve its products), with a spending cap.
+3. Cloudflare: free account; API token with Workers edit + Vectorize edit + Workers AI read; note the account id.
+4. GitHub repo secrets: `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+   `CLAUDE_CODE_OAUTH_TOKEN` (agent-runner). Existing `PRIVACY_BLOCKLIST` stays.
+5. Create the Vectorize index once (before the first worker deploy):
+   `cd chat-worker && npx wrangler vectorize create portfolio-cv --dimensions=384 --metric=cosine`
+6. Worker runtime secrets, once, by hand (never through a workflow):
+   `cd chat-worker && npx wrangler secret put ANTHROPIC_API_KEY` and `npx wrangler secret put GEMINI_API_KEY`.
+7. Edit `src/data/github.allowlist.json` (names of public repos to show as project cards), commit.
+8. Run "Chat grounding eval (live)" (Actions, Run workflow) or locally
+   `cd chat-worker && ANTHROPIC_API_KEY=... GEMINI_API_KEY=... npm run eval -- --model both`; update the README eval line.
+9. Run "Deploy chat worker" (Actions, Run workflow). Note the `*.workers.dev` URL.
+10. Local demo with `NEXT_PUBLIC_CHAT_URL=<worker url> npm run build` and approve.
+11. Only then set the repository variable `CHAT_URL` (Settings, Secrets and variables, Actions, Variables) to the
+    worker URL and push to `main`. Unset or empty `CHAT_URL` keeps the site scripted.
 
 ## Automatic runners
 

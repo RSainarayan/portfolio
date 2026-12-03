@@ -1,0 +1,63 @@
+name: Chat grounding eval (live)
+
+# Runs the live grounding eval against the real model APIs. Spends money, so it runs only on
+# manual dispatch and on pushes to main that touch chat-worker/. Never on pull requests
+# (forks must not be able to trigger paid runs or reach secrets).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["chat-worker/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chat-eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - name: Choose models
+        id: models
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ] && [ -n "$GEMINI_API_KEY" ]; then
+            echo "model=both" >> "$GITHUB_OUTPUT"
+          elif [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "model=claude" >> "$GITHUB_OUTPUT"
+          elif [ -n "$GEMINI_API_KEY" ]; then
+            echo "model=gemini" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping the live eval: neither ANTHROPIC_API_KEY nor GEMINI_API_KEY is set as a repository secret."
+            echo "model=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.models.outputs.model != ''
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        if: steps.models.outputs.model != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: chat-worker/package-lock.json
+
+      - name: Install worker dependencies
+        if: steps.models.outputs.model != ''
+        working-directory: chat-worker
+        run: npm ci
+
+      - name: Run live eval
+        if: steps.models.outputs.model != ''
+        working-directory: chat-worker
+        env:
+          EVAL_MODEL: ${{ steps.models.outputs.model }}
+        run: npm run eval -- --model "$EVAL_MODEL"

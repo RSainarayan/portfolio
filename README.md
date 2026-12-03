@@ -73,10 +73,43 @@ The AI chat (phase 2) is planned in `docs/superpowers/`. Progress and the next
 task are in [HANDOFF.md](HANDOFF.md). Agents and the owner working without
 Claude should start with [GEMINI.md](GEMINI.md), which lists the project rules.
 
-Grounding evals (`chat-worker/evals/`): live result pending (owner-gated, needs API keys; see HANDOFF.md). The
-offline `--dry` mode runs in the chat-worker tests but does NOT test grounding or injection resistance: its mock
-answers from each case's own expectations, so it only checks the harness, the checker and retrieval recall.
-A green CI is not a grounding pass; only the live run is.
+## How the AI chat works
+
+The chat box can answer free-text questions with an AI model. It is on in a build only when
+`NEXT_PUBLIC_CHAT_URL` is set (an empty value counts as unset); otherwise free text uses the
+scripted answers. The code is in [`chat-worker/`](chat-worker/) (a Cloudflare Worker with its own
+package, tests and CI job) and the browser client in `src/lib/chatClient.ts`.
+
+- **Retrieval.** The worker builds a corpus from the CV data on the site (plus the owner-approved
+  GitHub project cards and commit totals), ranks passages with BM25 and, when the optional Workers AI and
+  Vectorize bindings exist, with vector search, merges the two lists with reciprocal rank fusion (RRF), and always
+  includes the core passage. Without the bindings it is keyword-only.
+- **Tools.** One model call per question: the answer text streams first, then the model may call
+  `cite_facts`, `open_section`, `show_project` and `show_contact`. These are UI actions run in the
+  browser; cited fact ids that do not exist are dropped, and the trace panel labels them "Facts the model cited".
+- **Fallback order.** Claude Haiku 5.5 (`claude-haiku-5-5`) first, then Gemini (`gemini-3.5-flash-lite`) on
+  rate-limit, billing, server or timeout errors, then the scripted answer, marked "Scripted answer (AI unavailable)".
+- **Limits.** Question at most 200 characters; history at most 6 exchanges (each question at most 200 and each
+  answer at most 1200 characters); `max_tokens` 800; first-token timeout 8 s; about 10 questions per IP per
+  10 minutes and about 50 per day; about 300 per day overall; CORS only for `https://rsainarayan.github.io`
+  (`http://localhost:3000` only when `ALLOW_LOCALHOST=1`); kill switch `CHAT_ENABLED`; primary model
+  chosen by `CHAT_PRIMARY` (`claude` or `gemini`).
+- **Privacy.** The panel says: "AI answers (Claude Haiku, or Gemini as backup) from my CV only. Questions are sent
+  to Anthropic or Google to answer; this site stores nothing." The email address is never sent to the worker,
+  the corpus or a model. The worker stores no questions or answers and logs no question or answer text (only
+  status, model, latency and token counts). Answers render as plain text, never HTML. For Anthropic and
+  Google data handling, see their published terms.
+- **Evals.** `chat-worker/evals/` has 38 cases (CV facts, out-of-scope declines, injection attempts, tool
+  use). `npm run eval -- --dry` is offline and runs inside the worker tests, but it does NOT test grounding or
+  injection resistance: its mock answers from each case's own expectations, so it only checks the harness, the checker
+  and retrieval recall. Live grounding result: pending (owner-gated, needs API keys). A green CI is not a grounding pass.
+  The live eval runs from the manual "Chat grounding eval (live)" workflow and on pushes to `main` that touch `chat-worker/`.
+- **Gemini model source.** `gemini-3.5-flash-lite`, "Stable" with function calling supported, per
+  https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite (checked 2026-12-03). Use a
+  paid-tier Gemini key: on the free tier Google may use prompts to improve its products.
+- **Deploy.** `deploy.yml` also tests the worker on every run. The worker is deployed by hand-started workflow
+  "Deploy chat worker"; the site gets the worker URL from the repository variable `CHAT_URL`. Owner setup is in
+  [HANDOFF.md](HANDOFF.md).
 
 ## How it was built
 
@@ -84,7 +117,7 @@ The site was built in a multi-agent workflow using Claude Code: an agent per
 task (layout, content, accessibility and tests, deploy) worked from written
 briefs and a shared set of constraints, with each change checked by lint, unit
 tests and e2e runs. That describes the build process only — the published site
-is plain static HTML, CSS and JavaScript and runs no AI.
+is plain static HTML, CSS and JavaScript; its optional chat calls the separate worker described above.
 
 ### Automatic agent runners
 

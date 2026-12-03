@@ -10,8 +10,38 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  # Worker checks need no secrets and run on every PR and push.
+  worker:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: worker-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: chat-worker/package-lock.json
+
+      - name: Install worker dependencies
+        working-directory: chat-worker
+        run: npm ci
+      - name: Worker tests (includes the offline eval harness, --dry)
+        working-directory: chat-worker
+        run: npm test
+      - name: Worker type check
+        working-directory: chat-worker
+        run: npx tsc --noEmit
+
+  build:
+    needs: worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     concurrency:
       group: ci-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -19,6 +49,8 @@ jobs:
       CI: "true"
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v5
         with:
@@ -47,10 +79,21 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
+      # Project cards and commit totals from the owner's allowlist (empty list = no network calls).
+      - name: Fetch GitHub project data
+        run: npm run github:data
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The e2e step above builds its own copies (production without a chat URL, AI with a mock)
+      # and leaves .next/out behind. Start clean so the shipped artifact is this build only.
+      # CHAT_URL is set on this step alone; AI is on in production only if the owner sets the
+      # repository variable CHAT_URL (empty or unset = scripted free text).
       - name: Build static export
-        run: npm run build
+        run: rm -rf .next out && npm run build
         env:
           PAGES_BASE_PATH: /portfolio
+          NEXT_PUBLIC_CHAT_URL: ${{ vars.CHAT_URL }}
 
       - run: npm run check:out
         env:
@@ -66,6 +109,7 @@ jobs:
 
   deploy:
     needs: build
+    timeout-minutes: 10
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

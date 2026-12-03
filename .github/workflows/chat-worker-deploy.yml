@@ -1,0 +1,60 @@
+name: Deploy chat worker
+
+# Manual only. Deploys the Cloudflare Worker and (re)indexes the corpus in Vectorize.
+# Prerequisites (owner, once): Vectorize index `portfolio-cv` exists, and the Worker secrets
+# ANTHROPIC_API_KEY / GEMINI_API_KEY were set with `wrangler secret put` (see HANDOFF.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chat-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check Cloudflare credentials
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets first."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: chat-worker/package-lock.json
+
+      - name: Install worker dependencies
+        working-directory: chat-worker
+        run: npm ci
+      - name: Worker tests
+        working-directory: chat-worker
+        run: npm test
+      - name: Worker type check
+        working-directory: chat-worker
+        run: npx tsc --noEmit
+
+      - name: Deploy worker
+        working-directory: chat-worker
+        run: npx wrangler deploy
+
+      - name: Build corpus vectors
+        working-directory: chat-worker
+        run: npx tsx scripts/index-corpus.ts vectors.ndjson
+      - name: Insert vectors into Vectorize
+        working-directory: chat-worker
+        run: npx wrangler vectorize insert portfolio-cv --file=vectors.ndjson
