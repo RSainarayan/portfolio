@@ -14,7 +14,7 @@ every task: tick the task, set the next task, and refresh "Current state".
 - [x] Task 2: Corpus builder
 - [x] Task 3: GitHub project cards and commit totals
 - [x] Task 4: Worker scaffold — request validation, CORS, limits, kill switch
-- [ ] Task 5: Hybrid retrieval
+- [x] Task 5: Hybrid retrieval
 - [ ] Task 6: Model layer — Claude, Gemini, tools, fallback
 - [ ] Task 7: Site client — streaming answers, tools, trace panel
 - [ ] Task 8: Grounding and retrieval evals
@@ -35,13 +35,22 @@ every task: tick the task, set the next task, and refresh "Current state".
   token is scoped to `portfolio`). The owner must fill `src/data/github.allowlist.json`.
 - Task 4 added `chat-worker/` (own package.json/tests: `cd chat-worker && npx vitest run`) and the shared
   wire types `src/lib/chatProtocol.ts`. `createHandler({answer, limiter})` in `chat-worker/src/index.ts` is the
-  seam for Tasks 5/6 (default `answer` is a stub). Rate-limit binding API is unverified (Task 10).
+  seam for Tasks 5/6 (default `answer` is a stub). The limiter is a SQLite Durable Object (`LIMITER="do"`); its SQL wiring is verified at the Task 10 deploy smoke test.
+- Task 5 added `chat-worker/src/retrieve/` (`bm25.ts`, `vector.ts`, `hybrid.ts`) and
+  `chat-worker/scripts/index-corpus.ts`. `retrieve()` is NOT wired into `index.ts` yet (Task 6).
+  Embeddings: Workers AI `@cf/baai/bge-small-en-v1.5` (384 dims); store: Vectorize index `portfolio-cv`
+  (`npx wrangler vectorize create portfolio-cv --dimensions=384 --metric=cosine`). The index script writes
+  NDJSON (no passage text) and prints the `wrangler vectorize insert` command; running it for real needs
+  Cloudflare credentials and is owner-gated (Task 10). Free-plan check (per Cloudflare pricing docs, checked
+  2026-12-03; re-check before deploy): Vectorize Free = 30M queried vector dims/month, 5M stored dims,
+  100 indexes; Workers AI Free = 10,000 neurons/day, bge-small-en-v1.5 = 1,841 neurons per M input tokens.
+  About 50 passages x 384 dims is far inside the free tier.
 - No chat UI exists yet. The site is still phase 1 (scripted answers).
 - Nothing is deployed. Nothing is pushed by these tasks.
 
 ## Next task
 
-Task 5: Hybrid retrieval. Plan section "Task 5". Run it by hand or with
+Task 6: Model layer — Claude, Gemini, tools, fallback. Plan section "Task 6". Run it by hand or with
 `scripts/agent-runner.sh` (see "Automatic runners" below).
 
 ## Automatic runners
