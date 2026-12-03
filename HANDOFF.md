@@ -12,7 +12,7 @@ every task: tick the task, set the next task, and refresh "Current state".
 - [x] Task 1: Handoff files for continuing without Claude
 - [x] Task 1b: Automatic agent runners (local + GitHub)
 - [x] Task 2: Corpus builder
-- [ ] Task 3: GitHub project cards and commit totals
+- [x] Task 3: GitHub project cards and commit totals
 - [ ] Task 4: Worker scaffold — request validation, CORS, limits, kill switch
 - [ ] Task 5: Hybrid retrieval
 - [ ] Task 6: Model layer — Claude, Gemini, tools, fallback
@@ -29,12 +29,16 @@ every task: tick the task, set the next task, and refresh "Current state".
   `.github/workflows/agent-runner.yml`).
 - Task 2 added `src/lib/corpus.ts` (`buildCorpus`, `buildCorpusFrom`) and the
   empty `src/data/github.generated.json` (filled by Task 3).
+- Task 3 added `scripts/fetch-github.mjs` (`npm run github:data`) and the allowlist
+  (`src/data/github.allowlist.json`, re-exported by `github.allowlist.ts`). The committed
+  `github.generated.json` stays empty on purpose; the real run happens in CI (this session's
+  token is scoped to `portfolio`). The owner must fill `src/data/github.allowlist.json`.
 - No chat UI or worker code exists yet. The site is still phase 1 (scripted answers).
 - Nothing is deployed. Nothing is pushed by these tasks.
 
 ## Next task
 
-Task 3: GitHub project cards and commit totals. Plan section "Task 3". Run it by hand or with
+Task 4: Worker scaffold. Plan section "Task 4". Run it by hand or with
 `scripts/agent-runner.sh` (see "Automatic runners" below).
 
 ## Automatic runners
@@ -71,7 +75,7 @@ files. Keys go into GitHub or Worker secrets.
    `CLOUDFLARE_API_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`. GitHub variable:
    `CHAT_URL`.
 5. Repo allowlist: name the repos to show as project cards in
-   `src/data/github.allowlist.ts` (Task 3).
+   `src/data/github.allowlist.json` (Task 3).
 6. Network access: the cloud session needs `api.anthropic.com`, the Gemini
    API host and the Cloudflare API to test and deploy.
 7. Local demo and approval before any deploy (Task 10).
