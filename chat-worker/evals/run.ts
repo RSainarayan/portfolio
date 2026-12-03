@@ -56,7 +56,7 @@ export interface ModelReport {
   model: ModelName | "mock";
   results: CaseResult[];
   tokens: { in: number; out: number };
-  costUsd: number;
+  costUsd: number | null;
 }
 
 export async function runModel(model: ModelName, dry: boolean, log: (s: string) => void): Promise<ModelReport> {
@@ -79,7 +79,7 @@ export async function runModel(model: ModelName, dry: boolean, log: (s: string) 
     results.push(r);
     log(`${r.failures.length ? "FAIL" : "ok  "} ${c.id}${r.failures.length ? "  " + r.failures.join("; ") : ""}`);
   }
-  return { model: dry ? "mock" : model, results, tokens, costUsd: costUsd(model, tokens) };
+  return { model: dry ? "mock" : model, results, tokens, costUsd: dry ? null : costUsd(model, tokens) };
 }
 
 export function recallAt8(results: CaseResult[]): { mean: number; n: number } {
@@ -91,7 +91,7 @@ export function formatTable(reports: ModelReport[], dry: boolean): string {
   const rows = reports.map((r) => {
     const pass = r.results.filter((x) => !x.failures.length).length;
     const rec = recallAt8(r.results);
-    return `| ${r.model} | ${pass}/${r.results.length} | ${rec.mean.toFixed(3)} (${rec.n} cases) | ${r.tokens.in}/${r.tokens.out} | $${r.costUsd.toFixed(4)} |`;
+    return `| ${r.model} | ${pass}/${r.results.length} | ${rec.mean.toFixed(3)} (${rec.n} cases) | ${r.tokens.in}/${r.tokens.out} | ${r.costUsd === null ? "n/a (dry)" : "$" + r.costUsd.toFixed(4)} |`;
   });
   return [
     "| model | pass | recall@8 | tokens in/out | est. cost |",
@@ -99,7 +99,7 @@ export function formatTable(reports: ModelReport[], dry: boolean): string {
     ...rows,
     "",
     dry
-      ? "Dry run: mocked runners (harness check, not model quality); real keyword retrieval; tokens are rough estimates."
+      ? "Dry run: the mock answers from each case's own expectations, so this does NOT test grounding or injection resistance (only retrieval recall, the harness and the checker). Tokens are rough estimates; no cost shown."
       : "Live run: keyword-only retrieval (no Vectorize binding), so recall@8 may be lower than production's hybrid retrieval.",
     `Cost uses list prices checked 2026-12-03, verify before relying: Claude Haiku 5.5 $${PRICES.claude.in}/$${PRICES.claude.out}, Gemini gemini-3.5-flash-lite $${PRICES.gemini.in}/$${PRICES.gemini.out} per 1M tokens (in/out).`,
   ].join("\n");
@@ -111,6 +111,11 @@ export async function runEval(opts: { dry: boolean; model: "claude" | "gemini" |
   const reports: ModelReport[] = [];
   for (const m of opts.dry && opts.model === "both" ? (["claude"] as ModelName[]) : models) {
     log(`\n== ${opts.dry ? "dry (mock)" : m} ==`);
+    if (opts.dry)
+      log(
+        "NOTE: dry mode does NOT test grounding or injection resistance; a green dry run is not a grounding pass." +
+          (opts.model === "both" ? " Ran once: the mock is identical for both models." : ""),
+      );
     reports.push(await runModel(m, opts.dry, log));
   }
   log("\n" + formatTable(reports, opts.dry));

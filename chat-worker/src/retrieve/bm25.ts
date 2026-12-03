@@ -20,8 +20,17 @@ const QUERY_EXPANSIONS: Record<string, string> = {
   career: "experience",
 };
 
+/**
+ * Light, deterministic plural normalisation, applied to documents and queries alike:
+ * drop one trailing "s" from tokens of 4+ characters, except "ss", "us" and "is" endings
+ * ("awards" -> "award"; "class", "status", "analysis" and 3-letter tokens like "aws" are kept).
+ */
+export function stem(t: string): string {
+  return t.length >= 4 && t.endsWith("s") && !/(ss|us|is)$/.test(t) ? t.slice(0, -1) : t;
+}
+
 export function tokenize(text: string): string[] {
-  return (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((t) => !STOPWORDS.has(t));
+  return (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((t) => !STOPWORDS.has(t)).map(stem);
 }
 
 function queryTokens(q: string): string[] {

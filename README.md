@@ -74,7 +74,9 @@ task are in [HANDOFF.md](HANDOFF.md). Agents and the owner working without
 Claude should start with [GEMINI.md](GEMINI.md), which lists the project rules.
 
 Grounding evals (`chat-worker/evals/`): live result pending (owner-gated, needs API keys; see HANDOFF.md). The
-offline `--dry` mode (mocked models, real retrieval) runs in the chat-worker tests.
+offline `--dry` mode runs in the chat-worker tests but does NOT test grounding or injection resistance: its mock
+answers from each case's own expectations, so it only checks the harness, the checker and retrieval recall.
+A green CI is not a grounding pass; only the live run is.
 
 ## How it was built
 

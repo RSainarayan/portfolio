@@ -60,10 +60,11 @@ every task: tick the task, set the next task, and refresh "Current state".
   in `playwright.config.ts`; `e2e/chat-ai.spec.ts` mocks it with `page.route`.
 - Task 8 added `chat-worker/evals/` (`cases.ts` 38 cases, `check.ts` deterministic checks + prices, `run.ts`, `eval.test.ts`).
   `npm run eval -- --dry` is network-free (real keyword retrieval, mocked runners) and runs inside `npx vitest run`.
+  NOTE: dry mode does NOT test grounding or injection resistance (the mock answers from the case's own expectations);
+  green CI is not a grounding pass. bm25 now strips plural "s" (4+ chars, not ss/us/is) on documents and queries.
   Live run is owner-gated (needs keys + spend approval), not yet done; README says so. Exact command (keys from env,
   never printed): `cd chat-worker && ANTHROPIC_API_KEY=... GEMINI_API_KEY=... npm run eval -- --model both`
-  (or `--model claude` / `--model gemini`). Live uses keyword-only retrieval. Known gap: no stemming, so
-  "awards" does not retrieve the singular "Award" passage.
+  (or `--model claude` / `--model gemini`). Live uses keyword-only retrieval. Plural gap fixed in fix round 1.
 - Nothing is deployed. Nothing is pushed by these tasks.
 
 ## Next task
