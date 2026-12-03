@@ -17,7 +17,7 @@ plan is `docs/superpowers/plans/2026-12-03-ai-chat.md` and the design is
 ```bash
 npm ci
 npm test                       # Vitest unit and content tests
-npm run lint -- src e2e        # ESLint
+npx eslint src e2e scripts          # ESLint
 npm run build                  # static export to out/
 npm run check:out              # scans out/ for content that must never ship
 npm run e2e -- --trace off     # Playwright

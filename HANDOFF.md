@@ -37,7 +37,7 @@ Its first step is failing tests in `scripts/runner/runner.test.mjs`.
 
 ```bash
 npm test
-npm run lint -- src e2e
+npx eslint src e2e scripts
 npm run build
 npm run check:out
 npm run e2e -- --trace off
