@@ -9,7 +9,7 @@ export default defineConfig({
     setupFiles: ["./vitest.setup.ts"],
     globals: true,
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
-    exclude: ["e2e/**", "node_modules/**", ".e2e/**"],
+    exclude: ["e2e/**", "chat-worker/**", "node_modules/**", ".e2e/**"],
   },
   resolve: {
     alias: {

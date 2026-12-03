@@ -1,0 +1,107 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { createHandler } from "./index";
+import type { Env } from "./index";
+import type { ChatEvent } from "../../src/lib/chatProtocol";
+
+const ORIGIN = "https://rsainarayan.github.io";
+const env = (o: Partial<Env> = {}) => ({ CHAT_ENABLED: "1", CHAT_PRIMARY: "claude", ...o }) as Env;
+const post = (body: unknown, headers: Record<string, string> = {}) =>
+  new Request("https://w.example/chat", {
+    method: "POST",
+    headers: { origin: ORIGIN, "content-type": "application/json", "cf-connecting-ip": "9.9.9.9", ...headers },
+    body: JSON.stringify(body),
+  });
+const events = async (r: Response): Promise<ChatEvent[]> =>
+  (await r.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
+const allow = { allow: async () => true };
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("handler", () => {
+  it("streams NDJSON from the injected answer", async () => {
+    const answer = async function* (): AsyncGenerator<ChatEvent> {
+      yield { type: "text", delta: "hi" };
+      yield { type: "done" };
+    };
+    const h = createHandler({ answer, limiter: allow });
+    const r = await h(post({ question: "who?", history: [] }), env());
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toContain("application/x-ndjson");
+    expect(r.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    expect(await events(r)).toEqual([{ type: "text", delta: "hi" }, { type: "done" }]);
+  });
+  it("default stub emits upstream error then done", async () => {
+    const h = createHandler({ limiter: allow });
+    expect(await events(await h(post({ question: "x", history: [] }), env()))).toEqual([
+      { type: "error", reason: "upstream" },
+      { type: "done" },
+    ]);
+  });
+  it("bad request -> 400 bad_request", async () => {
+    const h = createHandler({ limiter: allow });
+    const r = await h(post({ question: "a".repeat(201), history: [] }), env());
+    expect(r.status).toBe(400);
+    expect(await events(r)).toContainEqual({ type: "error", reason: "bad_request" });
+  });
+  it("invalid JSON -> 400", async () => {
+    const h = createHandler({ limiter: allow });
+    const req = new Request("https://w.example/chat", { method: "POST", headers: { origin: ORIGIN }, body: "{nope" });
+    expect((await h(req, env())).status).toBe(400);
+  });
+  it("CORS allows only github.io origin", async () => {
+    const h = createHandler({ limiter: allow });
+    const r = await h(post({ question: "x" }, { origin: "https://evil.example" }), env());
+    expect(r.status).toBe(403);
+    expect(r.headers.get("access-control-allow-origin")).toBeNull();
+  });
+  it("localhost only with flag", async () => {
+    const h = createHandler({ limiter: allow });
+    const lh = { origin: "http://localhost:3000" };
+    expect((await h(post({ question: "x" }, lh), env())).status).toBe(403);
+    const r = await h(post({ question: "x" }, lh), env({ ALLOW_LOCALHOST: "1" }));
+    expect(r.status).toBe(200);
+    expect(r.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
+  });
+  it("OPTIONS preflight 204", async () => {
+    const h = createHandler({ limiter: allow });
+    const r = await h(new Request("https://w.example/chat", { method: "OPTIONS", headers: { origin: ORIGIN } }), env());
+    expect(r.status).toBe(204);
+    expect(r.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    expect(r.headers.get("access-control-allow-methods")).toContain("POST");
+    const bad = await h(new Request("https://w.example/chat", { method: "OPTIONS", headers: { origin: "https://evil.example" } }), env());
+    expect(bad.headers.get("access-control-allow-origin")).toBeNull();
+  });
+  it("CHAT_ENABLED=0 -> error disabled", async () => {
+    const h = createHandler({ limiter: allow });
+    const r = await h(post({ question: "x" }), env({ CHAT_ENABLED: "0" }));
+    expect(r.status).toBe(503);
+    expect(await events(r)).toEqual([{ type: "error", reason: "disabled" }, { type: "done" }]);
+  });
+  it("limiter denial -> 429 with error limit, keyed by CF-Connecting-IP", async () => {
+    const seen: string[] = [];
+    const h = createHandler({ limiter: { allow: async (ip) => (seen.push(ip), false) } });
+    const r = await h(post({ question: "x" }), env());
+    expect(r.status).toBe(429);
+    expect(await events(r)).toContainEqual({ type: "error", reason: "limit" });
+    expect(seen).toEqual(["9.9.9.9"]);
+    const h2 = createHandler({ limiter: { allow: async (ip) => (seen.push(ip), true) } });
+    await h2(post({ question: "x" }, { "cf-connecting-ip": "" }), env());
+    expect(seen[1]).toBe("unknown");
+  });
+  it("404 for other paths, 405 for other methods", async () => {
+    const h = createHandler({ limiter: allow });
+    expect((await h(new Request("https://w.example/nope", { method: "POST", headers: { origin: ORIGIN } }), env())).status).toBe(404);
+    expect((await h(new Request("https://w.example/chat", { method: "GET", headers: { origin: ORIGIN } }), env())).status).toBe(405);
+  });
+  it("does not log question text", async () => {
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+    const secret = "SECRET-QUESTION-TEXT";
+    const h = createHandler({ limiter: allow });
+    await (await h(post({ question: secret, history: [] }), env())).text();
+    const h2 = createHandler({ limiter: { allow: async () => false } });
+    await h2(post({ question: secret }), env());
+    const logged = spies.flatMap((s) => s.mock.calls).map((c) => JSON.stringify(c)).join("\n");
+    expect(logged).not.toContain(secret);
+    expect(spies[0].mock.calls.length).toBeGreaterThan(0);
+  });
+});

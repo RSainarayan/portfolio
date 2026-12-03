@@ -1,0 +1,23 @@
+name = "portfolio-chat"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+CHAT_ENABLED = "1"
+CHAT_PRIMARY = "claude"
+LIMITER = "memory"
+# ALLOW_LOCALHOST = "1"   # dev only
+
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VECTORS"
+index_name = "portfolio-cv"
+
+# Rate Limiting binding: verify against current Cloudflare docs before deploy (Task 10).
+# [[unsafe.bindings]]
+# name = "RATE_LIMITER"
+# type = "ratelimit"
+# namespace_id = "1001"
+# simple = { limit = 10, period = 60 }

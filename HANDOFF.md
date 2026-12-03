@@ -13,7 +13,7 @@ every task: tick the task, set the next task, and refresh "Current state".
 - [x] Task 1b: Automatic agent runners (local + GitHub)
 - [x] Task 2: Corpus builder
 - [x] Task 3: GitHub project cards and commit totals
-- [ ] Task 4: Worker scaffold — request validation, CORS, limits, kill switch
+- [x] Task 4: Worker scaffold — request validation, CORS, limits, kill switch
 - [ ] Task 5: Hybrid retrieval
 - [ ] Task 6: Model layer — Claude, Gemini, tools, fallback
 - [ ] Task 7: Site client — streaming answers, tools, trace panel
@@ -33,12 +33,15 @@ every task: tick the task, set the next task, and refresh "Current state".
   (`src/data/github.allowlist.json`, re-exported by `github.allowlist.ts`). The committed
   `github.generated.json` stays empty on purpose; the real run happens in CI (this session's
   token is scoped to `portfolio`). The owner must fill `src/data/github.allowlist.json`.
-- No chat UI or worker code exists yet. The site is still phase 1 (scripted answers).
+- Task 4 added `chat-worker/` (own package.json/tests: `cd chat-worker && npx vitest run`) and the shared
+  wire types `src/lib/chatProtocol.ts`. `createHandler({answer, limiter})` in `chat-worker/src/index.ts` is the
+  seam for Tasks 5/6 (default `answer` is a stub). Rate-limit binding API is unverified (Task 10).
+- No chat UI exists yet. The site is still phase 1 (scripted answers).
 - Nothing is deployed. Nothing is pushed by these tasks.
 
 ## Next task
 
-Task 4: Worker scaffold. Plan section "Task 4". Run it by hand or with
+Task 5: Hybrid retrieval. Plan section "Task 5". Run it by hand or with
 `scripts/agent-runner.sh` (see "Automatic runners" below).
 
 ## Automatic runners
