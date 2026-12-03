@@ -6,16 +6,65 @@ import { profile } from "@/data/profile";
 import { withBase } from "@/lib/site";
 import { routeQuestion, topics, type Topic } from "@/lib/chat";
 import { ChatAnswer } from "@/components/sections/ChatAnswers";
+import { AiAnswer, type AiState } from "@/components/sections/AiAnswer";
+import { streamAnswer } from "@/lib/chatClient";
+import { openSection, repoFor, showProject } from "@/lib/chatTools";
+import {
+  MAX_HISTORY,
+  MAX_HISTORY_A,
+  MAX_HISTORY_Q,
+  MAX_QUESTION,
+  type ChatEvent,
+  type ChatTurn,
+} from "@/lib/chatProtocol";
 
 /** Parallax strength per layer, in px of travel across the viewport. */
 const LAYERS = { glow: 10, mark: -14, person: 22 } as const;
 const MAX_EXCHANGES = 6;
 const FALLBACK = "I can answer about my work, projects, skills and how to contact me.";
+const NOTE_SCRIPTED = "Answers come from my CV — no AI yet.";
+const NOTE_AI =
+  "AI answers (Claude Haiku, or Gemini as backup) from my CV only. Questions are sent to Anthropic or Google to answer; this site stores nothing.";
+const NOTE_FALLBACK = "Scripted answer (AI unavailable)";
 
 interface Exchange {
   id: number;
   question: string;
   topic: Topic | null;
+  /** Set for free-text questions sent to the AI worker. */
+  ai?: AiState;
+}
+
+/** Applies one worker event to an answer. UI tools act on the page as a side effect. */
+function reduceAi(ai: AiState, e: ChatEvent): AiState {
+  switch (e.type) {
+    case "meta":
+      return { ...ai, model: e.model };
+    case "text":
+      return { ...ai, text: ai.text + e.delta };
+    case "trace":
+      return { ...ai, trace: { cited: e.cited, ms: e.ms, tokens: e.tokens } };
+    case "tool": {
+      if (!e.ok) return ai;
+      const input = (typeof e.input === "object" && e.input !== null ? e.input : {}) as { id?: unknown };
+      const tools = ai.tools.includes(e.name) ? ai.tools : [...ai.tools, e.name];
+      if (e.name === "open_section") {
+        openSection(input.id);
+        return { ...ai, tools };
+      }
+      if (e.name === "show_contact") return { ...ai, tools, contact: true };
+      if (e.name === "show_project") {
+        showProject(input.id);
+        const repo = repoFor(input.id);
+        return repo && !ai.repos.some((r) => r.name === repo.name)
+          ? { ...ai, tools, repos: [...ai.repos, repo] }
+          : { ...ai, tools };
+      }
+      return ai;
+    }
+    default:
+      return ai;
+  }
 }
 
 const chipClass =
@@ -31,9 +80,16 @@ export function ChatHero() {
   const [mounted, setMounted] = useState(false);
   const [text, setText] = useState("");
   const [log, setLog] = useState<Exchange[]>([]);
+  const logRef = useRef<Exchange[]>([]);
+  logRef.current = log;
+  const abort = useRef<AbortController | null>(null);
+  const aiMode = !!process.env.NEXT_PUBLIC_CHAT_URL;
+  const lastId = log[log.length - 1]?.id;
+  const streaming = log.some((x) => x.ai?.status === "streaming");
 
   useEffect(() => {
     setMounted(true);
+    return () => abort.current?.abort();
   }, []);
 
   useEffect(() => {
@@ -68,19 +124,52 @@ export function ChatHero() {
   }, []);
 
   useEffect(() => {
-    if (log.length) last.current?.scrollIntoView?.({ block: "nearest" });
-  }, [log]);
+    if (lastId !== undefined) last.current?.scrollIntoView?.({ block: "nearest" });
+  }, [lastId]);
 
   const ask = (question: string, topic: Topic | null) => {
-    const entry = { id: nextId.current++, question, topic };
+    abort.current?.abort();
+    const entry: Exchange = { id: nextId.current++, question, topic };
     setLog((prev) => [...prev, entry].slice(-MAX_EXCHANGES));
+  };
+
+  const patch = (id: number, f: (ai: AiState) => AiState) =>
+    setLog((prev) => prev.map((x) => (x.id === id && x.ai ? { ...x, ai: f(x.ai) } : x)));
+
+  const askAi = (url: string, raw: string) => {
+    abort.current?.abort();
+    const question = raw.slice(0, MAX_QUESTION);
+    const history: ChatTurn[] = logRef.current
+      .filter((x) => x.ai?.text)
+      .slice(-MAX_HISTORY)
+      .map((x) => ({
+        question: x.question.slice(0, MAX_HISTORY_Q),
+        answer: x.ai!.text.slice(0, MAX_HISTORY_A),
+      }));
+    const id = nextId.current++;
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    const ai: AiState = {
+      status: "streaming",
+      text: "",
+      tools: [],
+      repos: [],
+      contact: false,
+    };
+    setLog((prev) => [...prev, { id, question, topic: routeQuestion(question), ai }].slice(-MAX_EXCHANGES));
+    void streamAnswer(url, { question, history }, (e) => patch(id, (a) => reduceAi(a, e)), ctrl.signal).then((r) =>
+      patch(id, (a) => ({ ...a, status: r })),
+    );
   };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const q = text.trim();
     if (!q) return;
-    ask(q, routeQuestion(q));
+    if (streaming) return;
+    const url = process.env.NEXT_PUBLIC_CHAT_URL;
+    if (url) askAi(url, q);
+    else ask(q, routeQuestion(q));
     setText("");
     input.current?.focus();
   };
@@ -148,7 +237,7 @@ export function ChatHero() {
                   if (e.key === "Escape") setText("");
                 }}
                 type="text"
-                maxLength={200}
+                maxLength={MAX_QUESTION}
                 autoComplete="off"
                 placeholder="Ask me anything…"
                 className="min-h-12 min-w-0 flex-1 bg-transparent px-5 text-base text-ink placeholder:text-ink-muted focus:outline-none"
@@ -156,7 +245,8 @@ export function ChatHero() {
               <button
                 type="submit"
                 aria-label="Send question"
-                className="m-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-canvas transition-opacity hover:opacity-90"
+                disabled={streaming}
+                className="m-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-canvas transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Send aria-hidden="true" size={18} />
               </button>
@@ -172,10 +262,11 @@ export function ChatHero() {
           <div className="chat-hero__panel" data-open={log.length > 0}>
             {log.length > 0 ? (
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-1">
-                <p className="text-xs text-ink-muted">Answers come from my CV — no AI yet.</p>
+                <p className="text-xs text-ink-muted">{aiMode ? NOTE_AI : NOTE_SCRIPTED}</p>
                 <button
                   type="button"
                   onClick={() => {
+                    abort.current?.abort();
                     setLog([]);
                     input.current?.focus();
                   }}
@@ -189,24 +280,35 @@ export function ChatHero() {
               {log.map((x, i) => {
                 const t = topics.find((c) => c.id === x.topic);
                 return (
-                  <div key={x.id} ref={i === log.length - 1 ? last : undefined} className="chat-hero__exchange space-y-3">
+                  <div
+                    key={x.id}
+                    ref={i === log.length - 1 ? last : undefined}
+                    className="chat-hero__exchange space-y-3"
+                  >
                     <p className="chat-hero__bubble chat-hero__bubble--user">{x.question}</p>
                     <div className="chat-hero__bubble chat-hero__bubble--answer">
-                      {t ? (
-                        <ChatAnswer topic={t.id} sectionId={t.sectionId} />
+                      {x.ai && x.ai.status !== "fallback" ? (
+                        <AiAnswer ai={x.ai} />
                       ) : (
-                        <div className="space-y-3">
-                          <p>{FALLBACK}</p>
-                          <ul className="flex flex-wrap gap-2">
-                            {topics.map((c) => (
-                              <li key={c.id}>
-                                <button type="button" className={chipClass} onClick={() => ask(c.question, c.id)}>
-                                  {c.label}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
+                        <>
+                          {t ? (
+                            <ChatAnswer topic={t.id} sectionId={t.sectionId} />
+                          ) : (
+                            <div className="space-y-3">
+                              <p>{FALLBACK}</p>
+                              <ul className="flex flex-wrap gap-2">
+                                {topics.map((c) => (
+                                  <li key={c.id}>
+                                    <button type="button" className={chipClass} onClick={() => ask(c.question, c.id)}>
+                                      {c.label}
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {x.ai ? <p className="mt-3 text-xs">{NOTE_FALLBACK}</p> : null}
+                        </>
                       )}
                     </div>
                   </div>

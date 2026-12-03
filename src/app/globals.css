@@ -295,3 +295,53 @@ body {
     transition: none;
   }
 }
+
+/* AI answers: trace panel, repo card, project highlight (existing tokens only) */
+.chat-trace {
+  border-top: 1px solid var(--color-line);
+  padding-top: 0.5rem;
+  font-size: 0.8125rem;
+}
+.chat-trace__toggle {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--color-accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.chat-trace__chevron {
+  transition: transform 0.2s;
+}
+.chat-trace__chevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+.chat-trace__body {
+  display: grid;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  color: var(--color-ink-muted);
+}
+.chat-repo {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+}
+.project-target {
+  height: 100%;
+  border-radius: 0.75rem;
+}
+.project-highlight {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-trace__chevron {
+    transition: none;
+  }
+}

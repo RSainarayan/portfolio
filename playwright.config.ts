@@ -18,7 +18,7 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      "PAGES_BASE_PATH=/portfolio npm run build && rm -rf .e2e && mkdir -p .e2e/portfolio && cp -r out/. .e2e/portfolio && npx serve .e2e -l 4173",
+      "PAGES_BASE_PATH=/portfolio NEXT_PUBLIC_CHAT_URL=http://localhost:4173/chat-mock npm run build && rm -rf .e2e && mkdir -p .e2e/portfolio && cp -r out/. .e2e/portfolio && npx serve .e2e -l 4173",
     url: "http://localhost:4173/portfolio/",
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,

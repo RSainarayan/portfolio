@@ -16,7 +16,7 @@ every task: tick the task, set the next task, and refresh "Current state".
 - [x] Task 4: Worker scaffold — request validation, CORS, limits, kill switch
 - [x] Task 5: Hybrid retrieval
 - [x] Task 6: Model layer — Claude, Gemini, tools, fallback
-- [ ] Task 7: Site client — streaming answers, tools, trace panel
+- [x] Task 7: Site client — streaming answers, tools, trace panel
 - [ ] Task 8: Grounding and retrieval evals
 - [ ] Task 9: CI, deploy workflows and docs
 - [ ] Task 10: Owner setup, local demo, deploy (owner-gated)
@@ -52,12 +52,17 @@ every task: tick the task, set the next task, and refresh "Current state".
   timeout; source ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite, Stable, function calling supported,
   checked 2026-12-03). Owner should use a paid-tier Gemini key: on the free tier Google may use prompts to improve
   its products. `show_project` ids are full passage ids (`project-<slug>`, `repo-<name>`); `open_section` ids are the `navItems` ids in `src/lib/site.ts`. Fix round 1: an answer with no text is an error (scripted fallback), Gemini has the same 8 s first-token timeout, each runner is capped at 25 s, trace `ms.total` covers the whole answer. Tests use mocked SDK clients only; real calls are untested until the Task 8 evals / Task 10 demo.
-- No chat UI exists yet. The site is still phase 1 (scripted answers).
+- Task 7 added the site client: `src/lib/chatClient.ts` (`streamAnswer`, NDJSON), `chatTools.ts`, `AiAnswer.tsx`,
+  `HowIAnswered.tsx`, and AI mode in `ChatHero.tsx`. `NEXT_PUBLIC_CHAT_URL` (build-time) controls AI mode: unset = phase-1
+  scripted free text; set = free text goes to the worker, chips stay scripted, failures fall back to the scripted answer
+  with "Scripted answer (AI unavailable)". Timers: 8 s to the first event of any kind, 20 s idle between events, 45 s total
+  (`FIRST_EVENT_MS`, `IDLE_MS`, `TOTAL_MS`). The e2e build sets `NEXT_PUBLIC_CHAT_URL=http://localhost:4173/chat-mock`
+  in `playwright.config.ts`; `e2e/chat-ai.spec.ts` mocks it with `page.route`.
 - Nothing is deployed. Nothing is pushed by these tasks.
 
 ## Next task
 
-Task 7: Site client — streaming answers, tools, trace panel. Plan section "Task 7". Run it by hand or with
+Task 8: Grounding and retrieval evals. Plan section "Task 8". Run it by hand or with
 `scripts/agent-runner.sh` (see "Automatic runners" below).
 
 ## Automatic runners

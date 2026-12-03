@@ -11,36 +11,37 @@ export function Projects() {
         {projects.map((p) => {
           const hasFooter = p.tech.length > 0 || p.href;
           return (
-            <Card
-              key={p.slug}
-              title={p.title}
-              footer={
-                hasFooter ? (
-                  <>
-                    {p.tech.map((t) => (
-                      <Badge key={t}>{t}</Badge>
+            <div key={p.slug} data-project={p.slug} className="project-target">
+              <Card
+                title={p.title}
+                footer={
+                  hasFooter ? (
+                    <>
+                      {p.tech.map((t) => (
+                        <Badge key={t}>{t}</Badge>
+                      ))}
+                      {p.href ? (
+                        <ExternalLink
+                          href={p.href}
+                          className="inline-flex items-center gap-1 text-sm font-medium text-accent underline underline-offset-4"
+                        >
+                          View on GitHub
+                        </ExternalLink>
+                      ) : null}
+                    </>
+                  ) : undefined
+                }
+              >
+                <p>{p.summary}</p>
+                {p.highlights ? (
+                  <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
+                    {p.highlights.map((h) => (
+                      <li key={h}>{h}</li>
                     ))}
-                    {p.href ? (
-                      <ExternalLink
-                        href={p.href}
-                        className="inline-flex items-center gap-1 text-sm font-medium text-accent underline underline-offset-4"
-                      >
-                        View on GitHub
-                      </ExternalLink>
-                    ) : null}
-                  </>
-                ) : undefined
-              }
-            >
-              <p>{p.summary}</p>
-              {p.highlights ? (
-                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
-                  {p.highlights.map((h) => (
-                    <li key={h}>{h}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </Card>
+                  </ul>
+                ) : null}
+              </Card>
+            </div>
           );
         })}
       </div>
