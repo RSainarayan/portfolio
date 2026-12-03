@@ -55,3 +55,10 @@ cd chat-worker && npm test     # worker tests (once Task 4 exists)
    task, and update "Current state". Commit with a clear message.
 5. Stop and ask the owner for anything that needs keys, accounts, a deploy
    or an approval. Do not guess at secrets or spend.
+
+## Automatic runners
+
+`scripts/agent-runner.sh --dry` prints the next task and the exact claude and
+gemini commands. Without `--dry` it runs one task end to end (add `--loop` for
+more). The GitHub workflow "Agent runner" does the same via workflow_dispatch.
+Prompts live in `scripts/runner/prompts.md`.

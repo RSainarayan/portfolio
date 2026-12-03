@@ -40,3 +40,6 @@ next-env.d.ts
 
 # private privacy blocklist (never commit; CI uses the PRIVACY_BLOCKLIST secret)
 .privacy-blocklist
+
+# agent runner logs
+.agent-runs/

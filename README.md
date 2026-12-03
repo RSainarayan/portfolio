@@ -80,3 +80,11 @@ task (layout, content, accessibility and tests, deploy) worked from written
 briefs and a shared set of constraints, with each change checked by lint, unit
 tests and e2e runs. That describes the build process only — the published site
 is plain static HTML, CSS and JavaScript and runs no AI.
+
+### Automatic agent runners
+
+`scripts/agent-runner.sh --dry` shows the next task from HANDOFF.md and the
+commands it would run. `scripts/agent-runner.sh` runs one task with Claude Code,
+falling back to Gemini CLI on `ai-chat-gemini` when Claude hits a usage limit.
+The "Agent runner" GitHub workflow is manual (workflow_dispatch) and pushes only
+the agent branches, never `main`. Details in [HANDOFF.md](HANDOFF.md).

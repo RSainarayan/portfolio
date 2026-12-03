@@ -1,0 +1,138 @@
+name: Agent runner
+
+# Manual only. Claude Code first; Gemini CLI on ai-chat-gemini if the Claude step fails.
+# Pushes only to ai-chat or ai-chat-gemini, never main. The owner merges.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Task id from HANDOFF.md (for example 2). Leave empty for the next unticked task."
+        required: false
+        default: ""
+
+concurrency:
+  group: agent-runner
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CLAUDE_BRANCH: ai-chat
+      GEMINI_BRANCH: ai-chat-gemini
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ai-chat
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pick task and build prompts
+        id: prep
+        env:
+          INPUT_TASK: ${{ inputs.task }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_TASK" ]; then
+            if ! printf '%s' "$INPUT_TASK" | grep -Eq '^[0-9A-Za-z]+$'; then
+              echo "Invalid task id" >&2; exit 1
+            fi
+            task_id="$INPUT_TASK"
+          else
+            line="$(node scripts/runner/next-task.mjs HANDOFF.md)" || { echo "No unticked tasks"; exit 1; }
+            task_id="${line%%$'\t'*}"
+          fi
+          echo "task_id=${task_id}" >> "$GITHUB_OUTPUT"
+          for role in IMPLEMENTER REVIEWER; do
+            body="$(awk -v want="$role" '/^## /{on=($2==want);next} on{print}' scripts/runner/prompts.md | sed "s/{{TASK_ID}}/${task_id}/g")"
+            {
+              echo "$(echo "$role" | tr 'A-Z' 'a-z')<<PROMPT_EOF"
+              echo "$body"
+              echo "PROMPT_EOF"
+            } >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Install dependencies
+        run: npm ci
+
+      # ---- Implementer pass: Claude first ----
+      - name: Implementer (Claude)
+        id: claude
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: ${{ steps.prep.outputs.implementer }}
+          claude_args: >-
+            --max-turns 80
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npm *),Bash(npx *),Bash(git add *),Bash(git commit *),Bash(git status*),Bash(git diff*)"
+
+      # ---- Fallback: Gemini on its own branch ----
+      - name: Switch to Gemini branch
+        if: steps.claude.outcome == 'failure'
+        run: |
+          set -euo pipefail
+          git reset --hard
+          git clean -fd
+          git switch -c "$GEMINI_BRANCH"
+
+      - name: Implementer (Gemini)
+        id: gemini
+        if: steps.claude.outcome == 'failure'
+        uses: google-github-actions/run-gemini-cli@07d4f8d2ee4a891b5e2541e0ea2c78536ed7147d
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          prompt: ${{ steps.prep.outputs.implementer }}
+
+      - name: Tests
+        run: |
+          set -euo pipefail
+          npm test
+          if [ -f chat-worker/package.json ]; then
+            (cd chat-worker && npm ci && npm test)
+          fi
+
+      # ---- Reviewer pass: same order ----
+      - name: Reviewer (Claude)
+        id: claude_review
+        if: steps.claude.outcome == 'success'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: ${{ steps.prep.outputs.reviewer }}
+          claude_args: >-
+            --max-turns 40
+            --allowedTools "Read,Glob,Grep,Bash(npm *),Bash(npx *),Bash(git status*),Bash(git diff*)"
+
+      - name: Switch to Gemini branch for review
+        if: steps.claude.outcome == 'success' && steps.claude_review.outcome == 'failure'
+        run: |
+          set -euo pipefail
+          git switch -c "$GEMINI_BRANCH"
+
+      - name: Reviewer (Gemini)
+        if: steps.claude.outcome == 'failure' || steps.claude_review.outcome == 'failure'
+        uses: google-github-actions/run-gemini-cli@07d4f8d2ee4a891b5e2541e0ea2c78536ed7147d
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          prompt: ${{ steps.prep.outputs.reviewer }}
+
+      # ---- Push only the agent branch that was used ----
+      - name: Push agent branch
+        run: |
+          set -euo pipefail
+          current="$(git rev-parse --abbrev-ref HEAD)"
+          case "$current" in
+            ai-chat|ai-chat-gemini) ;;
+            *) echo "Refusing to push '${current}'" >&2; exit 1 ;;
+          esac
+          git push origin "HEAD:refs/heads/${current}"

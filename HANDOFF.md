@@ -10,7 +10,7 @@ every task: tick the task, set the next task, and refresh "Current state".
 ## Checklist
 
 - [x] Task 1: Handoff files for continuing without Claude
-- [ ] Task 1b: Automatic agent runners (local + GitHub)
+- [x] Task 1b: Automatic agent runners (local + GitHub)
 - [ ] Task 2: Corpus builder
 - [ ] Task 3: GitHub project cards and commit totals
 - [ ] Task 4: Worker scaffold — request validation, CORS, limits, kill switch
@@ -25,13 +25,24 @@ every task: tick the task, set the next task, and refresh "Current state".
 
 - The spec and plan are committed. Task 1 adds these handoff files and the
   README section that links them.
+- Task 1b added the automatic runners (`scripts/agent-runner.sh`,
+  `.github/workflows/agent-runner.yml`).
 - No chat code exists yet. The site is still phase 1 (scripted answers).
 - Nothing is deployed. Nothing is pushed by these tasks.
 
 ## Next task
 
-Task 1b: Automatic agent runners (local + GitHub). Plan section "Task 1b".
-Its first step is failing tests in `scripts/runner/runner.test.mjs`.
+Task 2: Corpus builder. Plan section "Task 2". Run it by hand or with
+`scripts/agent-runner.sh` (see "Automatic runners" below).
+
+## Automatic runners
+
+Local: `scripts/agent-runner.sh --dry` shows the next task and the commands.
+`scripts/agent-runner.sh [--loop]` runs one task (implementer, tests, reviewer,
+one fix pass if blocking, tick, commit). Claude runs first; on a usage limit it
+continues on `ai-chat-gemini` with Gemini CLI. Logs go to `.agent-runs/`.
+GitHub: Actions, "Agent runner", Run workflow (needs `CLAUDE_CODE_OAUTH_TOKEN`
+and `GEMINI_API_KEY` secrets). It pushes only `ai-chat` or `ai-chat-gemini`.
 
 ## How to verify
 
