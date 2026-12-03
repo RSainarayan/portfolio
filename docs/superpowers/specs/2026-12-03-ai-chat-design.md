@@ -1,6 +1,8 @@
 # Real AI chat in the hero (phase 2) — Design
 
-Date: 2026-12-03 · Owner chose approach **B** and model **Claude Haiku 5.5**.
+Date: 2026-12-03 · Owner chose approach **B**, model **Claude Haiku 5.5**, then added: **RAG**,
+**GitHub project cards + commit totals**, and a **Gemini fallback** (both for the site chat and as a
+handoff for the build agents). Work history: **Egtrade only** (owner confirmed).
 Builds on `2026-12-03-chat-hero-design.md` (phase 1, scripted answers, live).
 
 ## Intent
@@ -20,7 +22,9 @@ honest answer matters more than a clever one.
 6. Source is public in the same repo; the panel links to it.
 
 ## Non-goals
-- RAG / vector search (the CV is ~10 KB, ~3k tokens; it is sent whole — retrieval would be for show).
+- Indexing README text, code, commit messages or commit author emails (owner: reveal only what is on the
+  site plus each project's summary and stack).
+- Any employer other than Egtrade (owner confirmed Egtrade is the full list).
 - Storing or logging what visitors type. Accounts, chat history across visits, analytics.
 - Answering anything outside the CV (general coding help, opinions, other people).
 
@@ -134,11 +138,58 @@ owner approves locally → deploy site.
 7. **Layout.** `chat-worker/` has its own `package.json`, tsconfig and vitest config, and its own CI job;
    the root lint/test scope excludes it.
 
+## Additions requested by the owner (2026-12-03)
+
+### RAG (retrieval) — owner wants it; designer's honest note
+Corpus = (1) the CV fact list, (2) **project cards** for an owner-approved allowlist of public repos,
+(3) **commit totals**. Even with these the corpus stays small (tens of passages), so retrieval adds modest
+value today; it earns its place as the owner adds write-ups later. It must never make answers worse:
+- Chunks: one passage per fact / per project card / one commit-summary passage. Each has a stable id used
+  by `cite_facts`.
+- Retrieval: hybrid — keyword (BM25, in the worker, no key) + embeddings (designer's pick: Cloudflare
+  Workers AI embeddings + Vectorize on the same Cloudflare account; builder must check current free-plan
+  limits first; if unavailable, keyword-only and say so in the README). Top-k ≈ 8.
+- A short **core profile card** (name, headline, current role, availability, location) is always included,
+  so basic questions never miss.
+- Index built at site/worker build time from the same data files; rebuilt when they change.
+- Trace panel adds **"Passages found"** with scores (keyword / meaning / combined).
+- Eval adds retrieval checks: for each known question, the expected passage ids appear in the top-k
+  (report recall@k), and answers still pass the grounding checks.
+
+### GitHub project cards and commit totals
+- Source: GitHub's public API, fetched by a build script in CI (`GITHUB_TOKEN`), for an **allowlist of repos
+  the owner names** (none indexed until he confirms the list).
+- Per repo, only: name, GitHub's one-line description, primary languages (from the languages API), topics,
+  repo URL. **No README text, code, issues or commit messages.**
+- Commit totals only: commits authored by the owner per allowlisted repo, total across them, active date
+  range, most-used languages. No commit messages, hashes or author emails.
+- Output: a generated data file the owner can read; it goes through the privacy blocklist check like all data.
+
+### Gemini fallback — (a) site chat
+- Order: Claude Haiku 5.5 → **Gemini** (owner's key, via Google's official `@google/genai` SDK) →
+  scripted answers.
+- Gemini is used when Anthropic returns a budget/credit, overload or rate-limit error, or when
+  `CHAT_PRIMARY=gemini` is set. Same system rules, same retrieved passages, same tools (declared in
+  Gemini's function-calling format), same output limits. Model id chosen by the builder after checking
+  Google's current models, prices and free tier (no verified numbers at design time).
+- `GEMINI_API_KEY` is a Worker secret. Gemini gets its own spend/limit setting in Google's console.
+- Trace panel shows which model answered. The eval runs against both models; both must pass.
+- Privacy note becomes: "AI answers (Claude Haiku, or Gemini as backup) from my CV only. Questions are sent
+  to Anthropic or Google to answer; this site stores nothing."
+
+### Gemini — (b) the build agents
+Claude Code agents cannot switch to Gemini, and when Claude usage runs out the session stops. Instead:
+- `HANDOFF.md` in the repo, updated after every task: plan, done, next, how to verify.
+- `GEMINI.md` with the project rules (CV-only content, privacy blocklist, no secrets, approve locally before
+  deploy), so the owner can continue with Google's Gemini CLI on his own machine.
+
 ## Owner actions needed (with step-by-step help)
 1. Anthropic Console: create an API key; set the monthly spend limit.
 2. Cloudflare: create a free account and an API token for Workers.
-3. Add GitHub secrets (`ANTHROPIC_API_KEY`, `CLOUDFLARE_API_TOKEN`); keys never pasted in chat.
-4. This cloud session needs network access to api.anthropic.com and Cloudflare's API to test and deploy.
+3. Add GitHub secrets (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN`); keys never pasted in chat.
+4. Name the repos to include as project cards (allowlist).
+5. Create a Gemini API key with a spending limit; add it as a Worker secret (via the setup steps, not chat).
+6. This cloud session needs network access to api.anthropic.com, Google's Gemini API and Cloudflare's API to test and deploy.
 
 ## Left to the builder
 Stream format; rate-limit mechanism; file layout inside `chat-worker/`; exact prompt wording within the
