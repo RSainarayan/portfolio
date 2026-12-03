@@ -77,7 +77,7 @@ Task 10: owner setup, local demo and deploy (owner-gated; do not start without t
 site build runs `npm run github:data` (with `GITHUB_TOKEN`) then `rm -rf .next out && npm run build` with
 `NEXT_PUBLIC_CHAT_URL: ${{ vars.CHAT_URL }}` on that step only (e2e builds its own two builds, unaffected), then
 `check:out`. `chat-eval.yml` (dispatch + push to main on `chat-worker/**`, skips with a notice if keys are missing)
-and `chat-worker-deploy.yml` (dispatch only: tests, fresh `github:data` + corpus privacy test, `wrangler deploy`, index-corpus, `vectorize upsert`; main only) are new.
+and `chat-worker-deploy.yml` (dispatch only: tests, fresh `github:data` + corpus privacy gate, `wrangler deploy`, index-corpus, `vectorize upsert`; main only) are new.
 Actions are pinned by major tag like `deploy.yml` (no SHAs). Nothing was run or pushed.
 
 ### Task 10 owner checklist
@@ -97,7 +97,7 @@ Actions are pinned by major tag like `deploy.yml` (no SHAs). Nothing was run or 
 8. Run "Chat grounding eval (live)" (Actions, Run workflow) or locally
    `cd chat-worker && ANTHROPIC_API_KEY=... GEMINI_API_KEY=... npm run eval -- --model both`; update the README eval line.
 9. Run "Deploy chat worker" (Actions, Run workflow, from `main`). It fetches the GitHub project data fresh and runs the
-   corpus privacy test before deploying, so committing the refreshed `github.generated.json` is optional. Re-runs upsert
+   corpus privacy gate (`src/lib/corpus.privacy.test.ts`) before deploying, so committing the refreshed `github.generated.json` is optional. Re-runs upsert
    vectors; they do not delete removed passages, so if passages were removed, run
    `npx wrangler vectorize delete portfolio-cv` and the create command (step 5) first. Note the `*.workers.dev` URL.
 10. Local demo with `NEXT_PUBLIC_CHAT_URL=<worker url> npm run build` and approve.

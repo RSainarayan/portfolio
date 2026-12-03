@@ -60,9 +60,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # corpus.test.ts builds the corpus (incl. the fresh data) and checks it against the blocklist.
-      - name: Privacy blocklist test on the corpus
-        run: npx vitest run src/lib/corpus.test.ts
+      # Gate over the real corpus built from the data just fetched (blocklist patterns and email parts;
+      # fails closed in CI without PRIVACY_BLOCKLIST). Runs before any worker step.
+      - name: Privacy gate on the corpus
+        run: npx vitest run src/lib/corpus.privacy.test.ts
         env:
           CI: "true"
           PRIVACY_BLOCKLIST: ${{ secrets.PRIVACY_BLOCKLIST }}

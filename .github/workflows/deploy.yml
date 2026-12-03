@@ -85,6 +85,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # Same gate as the worker deploy: the fetched data must pass the privacy blocklist and contain no email parts.
+      - name: Privacy gate on the corpus
+        run: npx vitest run src/lib/corpus.privacy.test.ts
+        env:
+          PRIVACY_BLOCKLIST: ${{ secrets.PRIVACY_BLOCKLIST }}
+
       # The e2e step above builds its own copies (production without a chat URL, AI with a mock)
       # and leaves .next/out behind. Start clean so the shipped artifact is this build only.
       # CHAT_URL is set on this step alone; AI is on in production only if the owner sets the
