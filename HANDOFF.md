@@ -11,7 +11,7 @@ every task: tick the task, set the next task, and refresh "Current state".
 
 - [x] Task 1: Handoff files for continuing without Claude
 - [x] Task 1b: Automatic agent runners (local + GitHub)
-- [ ] Task 2: Corpus builder
+- [x] Task 2: Corpus builder
 - [ ] Task 3: GitHub project cards and commit totals
 - [ ] Task 4: Worker scaffold — request validation, CORS, limits, kill switch
 - [ ] Task 5: Hybrid retrieval
@@ -27,12 +27,14 @@ every task: tick the task, set the next task, and refresh "Current state".
   README section that links them.
 - Task 1b added the automatic runners (`scripts/agent-runner.sh`,
   `.github/workflows/agent-runner.yml`).
-- No chat code exists yet. The site is still phase 1 (scripted answers).
+- Task 2 added `src/lib/corpus.ts` (`buildCorpus`, `buildCorpusFrom`) and the
+  empty `src/data/github.generated.json` (filled by Task 3).
+- No chat UI or worker code exists yet. The site is still phase 1 (scripted answers).
 - Nothing is deployed. Nothing is pushed by these tasks.
 
 ## Next task
 
-Task 2: Corpus builder. Plan section "Task 2". Run it by hand or with
+Task 3: GitHub project cards and commit totals. Plan section "Task 3". Run it by hand or with
 `scripts/agent-runner.sh` (see "Automatic runners" below).
 
 ## Automatic runners
