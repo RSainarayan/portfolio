@@ -7,11 +7,8 @@ const uniq = (xs: string[]) => [...new Set(xs)];
 // section but has no passage of its own.
 const passageIds = uniq(corpus.map((p) => p.id));
 const sectionIds = uniq([...corpus.map((p) => p.sectionId), "contact"]);
-const projectIds = uniq(
-  corpus
-    .filter((p) => p.kind === "project" || p.kind === "repo")
-    .map((p) => p.id.replace(/^(project|repo)-/, "")),
-);
+// Full passage ids (`project-<slug>`, `repo-<name>`) so a project and a repo can never collide.
+const projectIds = uniq(corpus.filter((p) => p.kind === "project" || p.kind === "repo").map((p) => p.id));
 
 export type ToolName = "cite_facts" | "open_section" | "show_project" | "show_contact";
 

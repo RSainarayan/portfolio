@@ -51,7 +51,7 @@ every task: tick the task, set the next task, and refresh "Current state".
   (primary, no retries, 8 s first-token timeout), Gemini `gemini-3.5-flash-lite` (fallback on 429/402/403/5xx/connection/
   timeout; source ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite, Stable, function calling supported,
   checked 2026-12-03). Owner should use a paid-tier Gemini key: on the free tier Google may use prompts to improve
-  its products. Tests use mocked SDK clients only; real calls are untested until the Task 8 evals / Task 10 demo.
+  its products. `show_project` ids are full passage ids (`project-<slug>`, `repo-<name>`); `open_section` ids are the `navItems` ids in `src/lib/site.ts`. Fix round 1: an answer with no text is an error (scripted fallback), Gemini has the same 8 s first-token timeout, each runner is capped at 25 s, trace `ms.total` covers the whole answer. Tests use mocked SDK clients only; real calls are untested until the Task 8 evals / Task 10 demo.
 - No chat UI exists yet. The site is still phase 1 (scripted answers).
 - Nothing is deployed. Nothing is pushed by these tasks.
 

@@ -7,6 +7,9 @@ import { createGeminiClient, geminiRunner } from "./models/gemini";
 import { retrieve } from "./retrieve/hybrid";
 import { vectorizeEmbedder } from "./retrieve/vector";
 
+/** Wall-clock cap per runner (all of its model calls). Aborts through the AbortSignal. */
+export const TOTAL_CAP_MS = 25_000;
+
 export interface AnswerDeps {
   claude: ModelRunner;
   gemini: ModelRunner;
@@ -25,6 +28,7 @@ export async function answer(
   emit: (e: ChatEvent) => void,
   signal: AbortSignal = new AbortController().signal,
 ): Promise<void> {
+  const t0 = Date.now();
   const corpus = deps.corpus ?? buildCorpus();
   // Keyword-only when either binding is missing.
   const embedder = env.AI && env.VECTORS ? vectorizeEmbedder(env.AI as never, env.VECTORS as never) : null;
@@ -36,14 +40,22 @@ export async function answer(
 
   const order = env.CHAT_PRIMARY === "gemini" ? [deps.gemini] : [deps.claude, deps.gemini];
   let content = false; // text or tool output already reached the visitor: never switch models then
-  const track = (e: ChatEvent) => {
-    if (e.type === "text" || e.type === "tool") content = true;
-    emit(e);
-  };
 
   for (const [i, runner] of order.entries()) {
+    const runStart = Date.now();
+    const track = (e: ChatEvent) => {
+      if (e.type === "text" || e.type === "tool") content = true;
+      // Timings cover the whole answer (including a failed earlier attempt), not just this runner.
+      if (e.type === "trace") e = { ...e, ms: { first: e.ms.first + (runStart - t0), total: Date.now() - t0 } };
+      emit(e);
+    };
+    const ctl = new AbortController();
+    const onAbort = () => ctl.abort();
+    if (signal.aborted) ctl.abort();
+    signal.addEventListener("abort", onAbort);
+    const cap = setTimeout(() => ctl.abort(), TOTAL_CAP_MS);
     try {
-      await runner.run(req, passages, track, signal);
+      await runner.run(req, passages, track, ctl.signal);
       emit({ type: "done" });
       return;
     } catch (e) {
@@ -53,6 +65,9 @@ export async function answer(
       emit({ type: "error", reason: err.reason });
       emit({ type: "done" });
       return;
+    } finally {
+      clearTimeout(cap);
+      signal.removeEventListener("abort", onAbort);
     }
   }
 }
@@ -88,16 +103,41 @@ export function eventStream(run: (emit: (e: ChatEvent) => void) => Promise<void>
   })();
 }
 
-/** The production AnswerFn: real SDK clients, built per request from the Worker secrets. */
-export function liveAnswer(req: ChatRequest, env: Env, signal: AbortSignal): AsyncIterable<ChatEvent> {
+export interface ClientFactories {
+  claude: typeof createClaudeClient;
+  gemini: typeof createGeminiClient;
+}
+
+/**
+ * The production AnswerFn: real SDK clients, built lazily per request from the Worker secrets.
+ * `signal` is the handler's abort signal (aborted when the visitor cancels); answer() derives one
+ * signal per runner from it, and that derived signal is what reaches the SDK calls.
+ * A missing Anthropic key counts as the billing/permission class (go to Gemini); a missing
+ * Gemini key is a plain upstream error.
+ */
+export function liveAnswer(
+  req: ChatRequest,
+  env: Env,
+  signal: AbortSignal,
+  factories: ClientFactories = { claude: createClaudeClient, gemini: createGeminiClient },
+): AsyncIterable<ChatEvent> {
   return eventStream(async (emit) =>
     answer(
       req,
       env,
       {
-        // Clients are built lazily so a missing key only fails the model that needs it.
-        claude: { run: (...a) => claudeRunner(createClaudeClient(env.ANTHROPIC_API_KEY)).run(...a) },
-        gemini: { run: (...a) => geminiRunner(createGeminiClient(env.GEMINI_API_KEY)).run(...a) },
+        claude: {
+          run: (...a) => {
+            if (!env.ANTHROPIC_API_KEY) return Promise.reject(new ModelError("upstream", true));
+            return claudeRunner(factories.claude(env.ANTHROPIC_API_KEY)).run(...a);
+          },
+        },
+        gemini: {
+          run: (...a) => {
+            if (!env.GEMINI_API_KEY) return Promise.reject(new ModelError("upstream", false));
+            return geminiRunner(factories.gemini(env.GEMINI_API_KEY)).run(...a);
+          },
+        },
         retrieve,
       },
       emit,

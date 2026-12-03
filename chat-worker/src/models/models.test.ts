@@ -5,7 +5,9 @@ import type { Retrieved } from "../retrieve/hybrid";
 import type { Env } from "../index";
 import { claudeRunner } from "./claude";
 import { geminiRunner } from "./gemini";
-import { answer } from "../answer";
+import { answer, liveAnswer, TOTAL_CAP_MS } from "../answer";
+import { createHandler } from "../index";
+import { ModelError } from "./common";
 
 const passages: Retrieved[] = [
   { passage: { id: "core", kind: "core", text: "Core", sectionId: "about" }, score: 1, kw: 1, vec: null },
@@ -56,10 +58,12 @@ const deps = (claude: unknown, gemini: unknown) => ({
   retrieve: (async () => passages) as never,
   corpus: [],
 });
-const fakeRunner = (fn: (emit: (e: ChatEvent) => void) => Promise<void>) => ({ run: vi.fn(async (_r, _p, emit) => fn(emit)) });
+const fakeRunner = (fn: (emit: (e: ChatEvent) => void, signal: AbortSignal) => Promise<void>) => ({
+  run: vi.fn(async (_r: unknown, _p: unknown, emit: (e: ChatEvent) => void, s: AbortSignal) => fn(emit, s)),
+});
 
 describe("claude runner", () => {
-  it("streams text, sends the pinned request parameters and cites validated ids in the trace", async () => {
+  it("streams text, sends the pinned request parameters and validates tools", async () => {
     const c = client(
       textStream(["Hel", "lo"], [
         { type: "tool_use", id: "t1", name: "cite_facts", input: { ids: ["fact-about-1", "bogus"] } },
@@ -81,7 +85,7 @@ describe("claude runner", () => {
     expect(events).toContainEqual({ type: "tool", name: "cite_facts", input: { ids: ["fact-about-1"] }, ok: true });
     expect(events).toContainEqual({ type: "tool", name: "open_section", input: { id: "nope" }, ok: false });
     const trace = events.at(-1) as Extract<ChatEvent, { type: "trace" }>;
-    expect(trace.type).toBe("trace"); // trace has cited ids, ms and tokens
+    expect(trace.type).toBe("trace");
     expect(trace.cited).toEqual(["fact-about-1"]);
     expect(trace.tokens).toEqual({ in: 10, out: 5 });
     expect(trace.ms.total).toBeGreaterThanOrEqual(trace.ms.first);
@@ -246,5 +250,279 @@ describe("gemini runner", () => {
     await expect(
       geminiRunner(gclient([new Error("boom")]) as never).run(req, passages, emit, signal),
     ).rejects.toMatchObject({ reason: "upstream", fallback: false });
+  });
+});
+
+describe("trace", () => {
+  it("trace has cited ids, ms and tokens", async () => {
+    const c = client(
+      textStream(["Hi"], [{ type: "tool_use", id: "t1", name: "cite_facts", input: { ids: ["core", "bogus"] } }]),
+    );
+    const { events, emit } = collect();
+    await answer(req, env(), deps(claudeRunner(c as never), fakeRunner(async () => {})), emit, signal);
+    const trace = events.find((e) => e.type === "trace") as Extract<ChatEvent, { type: "trace" }>;
+    expect(trace.cited).toEqual(["core"]);
+    expect(trace.tokens).toEqual({ in: 10, out: 5 });
+    expect(typeof trace.ms.first).toBe("number");
+    expect(trace.ms.total).toBeGreaterThanOrEqual(trace.ms.first);
+    expect(Object.keys(trace).sort()).toEqual(["cited", "ms", "tokens", "type"]);
+  });
+
+  it("ms.total covers a failed earlier attempt", async () => {
+    const slowFail = {
+      run: async () => {
+        await new Promise((r) => setTimeout(r, 40));
+        throw new ModelError("upstream", true);
+      },
+    };
+    const gemini = fakeRunner(async (emit) => {
+      emit({ type: "text", delta: "g" });
+      emit({ type: "trace", cited: [], ms: { first: 1, total: 2 }, tokens: { in: 0, out: 0 } });
+    });
+    const { events, emit } = collect();
+    await answer(req, env(), deps(slowFail, gemini), emit, signal);
+    const trace = events.find((e) => e.type === "trace") as Extract<ChatEvent, { type: "trace" }>;
+    expect(trace.ms.total).toBeGreaterThanOrEqual(35);
+    expect(trace.ms.first).toBeGreaterThanOrEqual(36);
+  });
+});
+
+describe("empty answer is not a success", () => {
+  const toolBlock = (id: string) => ({ type: "tool_use", id, name: "show_contact", input: {} });
+  it("claude: tools only on both calls", async () => {
+    const c = client(
+      stream([start], msg([toolBlock("a")], "tool_use")),
+      stream([start], msg([toolBlock("b")], "tool_use")),
+    );
+    const { events, emit } = collect();
+    await expect(claudeRunner(c as never).run(req, passages, emit, signal)).rejects.toMatchObject({
+      reason: "upstream",
+    });
+    expect(events.some((e) => e.type === "trace")).toBe(false);
+  });
+  it("claude: empty content / max_tokens with no text", async () => {
+    for (const reason of ["end_turn", "max_tokens"]) {
+      const c = client(stream([start], msg([], reason)));
+      await expect(claudeRunner(c as never).run(req, passages, () => {}, signal)).rejects.toMatchObject({
+        reason: "upstream",
+        fallback: true,
+      });
+    }
+  });
+  it("gemini: empty / MALFORMED_FUNCTION_CALL", async () => {
+    const g = {
+      models: {
+        generateContentStream: vi.fn(async () =>
+          (async function* () {
+            yield { candidates: [{ finishReason: "MALFORMED_FUNCTION_CALL" }] };
+          })(),
+        ),
+      },
+    };
+    await expect(geminiRunner(g as never).run(req, passages, () => {}, signal)).rejects.toMatchObject({
+      reason: "upstream",
+    });
+  });
+  it("answer: switches to gemini when claude was empty and nothing was emitted", async () => {
+    const c = client(stream([start], msg([], "end_turn")));
+    const gemini = fakeRunner(async (emit) => emit({ type: "text", delta: "g" }));
+    const { events, emit } = collect();
+    await answer(req, env(), deps(claudeRunner(c as never), gemini), emit, signal);
+    expect(gemini.run).toHaveBeenCalledOnce();
+    expect(events.at(-1)).toEqual({ type: "done" });
+  });
+  it("answer: tool already shown, then empty -> error, no switch", async () => {
+    const c = client(
+      stream([start], msg([toolBlock("a")], "tool_use")),
+      stream([start], msg([toolBlock("b")], "tool_use")),
+    );
+    const gemini = fakeRunner(async () => {});
+    const { events, emit } = collect();
+    await answer(req, env(), deps(claudeRunner(c as never), gemini), emit, signal);
+    expect(gemini.run).not.toHaveBeenCalled();
+    expect(events.slice(-2)).toEqual([{ type: "error", reason: "upstream" }, { type: "done" }]);
+  });
+});
+
+describe("timeouts", () => {
+  const hangUntilAbort = (signal: AbortSignal) =>
+    new Promise<never>((_, rej) => signal.addEventListener("abort", () => rej(new Error("aborted"))));
+
+  it("gemini: 8 s first-token timeout is an error, never a fallback", async () => {
+    vi.useFakeTimers();
+    try {
+      const g = {
+        models: {
+          generateContentStream: vi.fn(async (p: { config: { abortSignal: AbortSignal } }) => hangUntilAbort(p.config.abortSignal)),
+        },
+      };
+      const run = geminiRunner(g as never).run(req, passages, () => {}, signal);
+      const assertion = expect(run).rejects.toMatchObject({ reason: "upstream", fallback: false });
+      await vi.advanceTimersByTimeAsync(8001);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("25 s cap aborts a hung runner; error after the partial text", async () => {
+    vi.useFakeTimers();
+    try {
+      const hung = fakeRunner(async (emit, s) => {
+        emit({ type: "text", delta: "partial" });
+        await hangUntilAbort(s);
+      });
+      const gemini = fakeRunner(async () => {});
+      const { events, emit } = collect();
+      const done = answer(req, env(), deps(hung, gemini), emit, signal);
+      await vi.advanceTimersByTimeAsync(TOTAL_CAP_MS + 1);
+      await done;
+      expect(gemini.run).not.toHaveBeenCalled();
+      expect(events.map((e) => e.type)).toEqual(["passages", "text", "error", "done"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("gemini details", () => {
+  const gstream = (...chunks: unknown[]) =>
+    (async function* () {
+      yield* chunks;
+    })();
+
+  it("counts thinking tokens as output", async () => {
+    const g = {
+      models: {
+        generateContentStream: vi.fn(async () =>
+          gstream({
+            candidates: [{ content: { parts: [{ text: "ok" }] }, finishReason: "STOP" }],
+            usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 3, thoughtsTokenCount: 20 },
+          }),
+        ),
+      },
+    };
+    const { events, emit } = collect();
+    await geminiRunner(g as never).run(req, passages, emit, signal);
+    expect((events.at(-1) as Extract<ChatEvent, { type: "trace" }>).tokens).toEqual({ in: 7, out: 23 });
+  });
+
+  it("makes one follow-up call when there is no text, keeping the model parts", async () => {
+    const callPart = { functionCall: { name: "open_section", args: { id: "projects" } }, thoughtSignature: "sig" };
+    const g = {
+      models: {
+        generateContentStream: vi
+          .fn()
+          .mockResolvedValueOnce(gstream({ candidates: [{ content: { role: "model", parts: [callPart] } }] }))
+          .mockResolvedValueOnce(gstream({ candidates: [{ content: { parts: [{ text: "Done" }] } }] })),
+      },
+    };
+    const { events, emit } = collect();
+    await geminiRunner(g as never).run(req, passages, emit, signal);
+    expect(g.models.generateContentStream).toHaveBeenCalledTimes(2);
+    const contents = g.models.generateContentStream.mock.calls[1][0].contents;
+    expect(contents.at(-2)).toEqual({ role: "model", parts: [callPart] });
+    expect(contents.at(-1)).toEqual({
+      role: "user",
+      parts: [{ functionResponse: { name: "open_section", response: { result: "ok" } } }],
+    });
+    expect(events).toContainEqual({ type: "text", delta: "Done" });
+  });
+
+  it("promptFeedback.blockReason → refusal error", async () => {
+    const g = { models: { generateContentStream: vi.fn(async () => gstream({ promptFeedback: { blockReason: "SAFETY" } })) } };
+    await expect(geminiRunner(g as never).run(req, passages, () => {}, signal)).rejects.toMatchObject({
+      reason: "refusal",
+      fallback: false,
+    });
+  });
+});
+
+describe("answer: retrieval wiring", () => {
+  it("emits the passages event and runs keyword-only without AI/VECTORS bindings", async () => {
+    const retrieveSpy = vi.fn(async (..._a: unknown[]) => passages);
+    const { events, emit } = collect();
+    const gemini = fakeRunner(async (e) => e({ type: "text", delta: "x" }));
+    await answer(req, env({ CHAT_PRIMARY: "gemini" }), { ...deps(null, gemini), retrieve: retrieveSpy as never }, emit, signal);
+    expect(retrieveSpy.mock.calls[0][2]).toBeNull();
+    expect(events[0]).toEqual({
+      type: "passages",
+      items: [
+        { id: "core", score: 1, kw: 1, vec: 0 },
+        { id: "fact-about-1", score: 0.5, kw: 1, vec: 0 },
+      ],
+    });
+  });
+  it("uses an embedder when both bindings exist", async () => {
+    const retrieveSpy = vi.fn(async (..._a: unknown[]) => passages);
+    const e = env({ AI: { run: vi.fn() } as never, VECTORS: { query: vi.fn() } as never, CHAT_PRIMARY: "gemini" });
+    await answer(req, e, { ...deps(null, fakeRunner(async () => {})), retrieve: retrieveSpy as never }, () => {}, signal);
+    expect(retrieveSpy.mock.calls[0][2]).not.toBeNull();
+    const only = env({ AI: {} as never, CHAT_PRIMARY: "gemini" });
+    await answer(req, only, { ...deps(null, fakeRunner(async () => {})), retrieve: retrieveSpy as never }, () => {}, signal);
+    expect(retrieveSpy.mock.calls[1][2]).toBeNull();
+  });
+});
+
+describe("liveAnswer", () => {
+  const drain = async (it: AsyncIterable<ChatEvent>) => {
+    const out: ChatEvent[] = [];
+    for await (const e of it) out.push(e);
+    return out;
+  };
+  const geminiOk = {
+    models: {
+      generateContentStream: vi.fn(async () =>
+        (async function* () {
+          yield { candidates: [{ content: { parts: [{ text: "from gemini" }] } }] };
+        })(),
+      ),
+    },
+  };
+
+  it("missing ANTHROPIC_API_KEY goes straight to gemini; missing both is an upstream error", async () => {
+    const claudeFactory = vi.fn();
+    const f = { claude: claudeFactory as never, gemini: (() => geminiOk) as never };
+    const ok = await drain(liveAnswer(req, env({ GEMINI_API_KEY: "g" }), signal, f));
+    expect(claudeFactory).not.toHaveBeenCalled();
+    expect(ok).toContainEqual({ type: "text", delta: "from gemini" });
+    const none = await drain(liveAnswer(req, env(), signal, f));
+    expect(none.slice(-2)).toEqual([{ type: "error", reason: "upstream" }, { type: "done" }]);
+  });
+
+  it("the handler's cancel signal reaches the SDK call", async () => {
+    let sdkSignal: AbortSignal | undefined;
+    const claude = {
+      messages: {
+        stream: (_b: unknown, o: { signal: AbortSignal }) => {
+          sdkSignal = o.signal;
+          return {
+            async *[Symbol.asyncIterator]() {
+              yield start;
+              await new Promise((_, rej) => o.signal.addEventListener("abort", () => rej(new Anthropic.APIUserAbortError())));
+            },
+            finalMessage: async () => msg([]),
+          };
+        },
+      },
+    };
+    const handler = createHandler({
+      limiter: { allow: async () => true },
+      answer: (r, e, s) => liveAnswer(r, e, s, { claude: (() => claude) as never, gemini: (() => geminiOk) as never }),
+    });
+    const res = await handler(
+      new Request("https://w.example/chat", {
+        method: "POST",
+        headers: { origin: "https://rsainarayan.github.io", "content-type": "application/json" },
+        body: JSON.stringify({ question: "q", history: [] }),
+      }),
+      env({ CHAT_ENABLED: "1", LIMITER: "memory", ANTHROPIC_API_KEY: "k", GEMINI_API_KEY: "g" }),
+    );
+    const reader = res.body!.getReader();
+    await reader.read(); // passages event: the SDK call is under way
+    await vi.waitFor(() => expect(sdkSignal).toBeDefined());
+    expect(sdkSignal!.aborted).toBe(false);
+    await reader.cancel();
+    await vi.waitFor(() => expect(sdkSignal!.aborted).toBe(true));
   });
 });

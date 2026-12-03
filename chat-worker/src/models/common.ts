@@ -19,6 +19,8 @@ export class ModelError extends Error {
 /** Max model calls per question: the answer, plus one follow-up when it had tool calls and no text. */
 export const MAX_CALLS = 2;
 export const MAX_OUTPUT_TOKENS = 800;
+/** Spec: switch models (or fail) when no first token arrives within 8 s. */
+export const FIRST_TOKEN_MS = 8000;
 
 /** Collects what a run emits: validates tools, tracks cited ids, timings and tokens, then emits the trace. */
 export function makeSink(emit: (e: ChatEvent) => void, passages: Retrieved[], model: string) {

@@ -1,11 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { systemPrompt } from "../prompt";
 import { toolDefs } from "../tools";
-import { MAX_CALLS, MAX_OUTPUT_TOKENS, ModelError, historyPairs, makeSink, type ModelRunner } from "./common";
+import { FIRST_TOKEN_MS, MAX_CALLS, MAX_OUTPUT_TOKENS, ModelError, historyPairs, makeSink, type ModelRunner } from "./common";
 
 export const CLAUDE_MODEL = "claude-haiku-5-5";
-/** Spec: switch models when no first token arrives within 8 s. */
-export const FIRST_TOKEN_MS = 8000;
 
 export interface ClaudeStreamLike extends AsyncIterable<Anthropic.MessageStreamEvent> {
   finalMessage(): Promise<Anthropic.Message>;
@@ -109,6 +107,8 @@ export function claudeRunner(client: ClaudeClientLike): ModelRunner {
           { role: "user", content: toolUses.map((b) => ({ type: "tool_result" as const, tool_use_id: b.id, content: "ok" })) },
         );
       }
+      // No text at the end (tools only twice, empty content, thinking used every token): not a success.
+      if (!sink.hasText) throw new ModelError("upstream", true);
       sink.finish();
     },
   };
