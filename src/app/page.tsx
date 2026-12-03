@@ -10,7 +10,7 @@ import { Education } from "@/components/sections/Education";
 import { BuiltWith } from "@/components/sections/BuiltWith";
 import { Contact } from "@/components/sections/Contact";
 import { CursorGlow } from "@/components/ui/CursorGlow";
-import { DepthHero } from "@/components/sections/DepthHero";
+import { ChatHero } from "@/components/sections/ChatHero";
 import { Footer } from "@/components/sections/Footer";
 
 export default function Home() {
@@ -22,7 +22,7 @@ export default function Home() {
         <CommandMenuTrigger />
       </TopBar>
       <main id="main">
-        <DepthHero />
+        <ChatHero />
         <div className="mx-auto max-w-6xl px-6 lg:flex lg:gap-16">
           <Sidebar>
             <CommandMenuTrigger />

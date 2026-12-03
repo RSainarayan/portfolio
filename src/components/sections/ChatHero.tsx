@@ -1,0 +1,220 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Send } from "lucide-react";
+import { profile } from "@/data/profile";
+import { withBase } from "@/lib/site";
+import { routeQuestion, topics, type Topic } from "@/lib/chat";
+import { ChatAnswer } from "@/components/sections/ChatAnswers";
+
+/** Parallax strength per layer, in px of travel across the viewport. */
+const LAYERS = { glow: 10, mark: -14, person: 22 } as const;
+const MAX_EXCHANGES = 6;
+const FALLBACK = "I can answer about my work, projects, skills and how to contact me.";
+
+interface Exchange {
+  id: number;
+  question: string;
+  topic: Topic | null;
+}
+
+const chipClass =
+  "inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors duration-200 hover:border-accent hover:text-accent";
+
+export function ChatHero() {
+  const glow = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLDivElement>(null);
+  const person = useRef<HTMLImageElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const last = useRef<HTMLDivElement>(null);
+  const nextId = useRef(1);
+  const [mounted, setMounted] = useState(false);
+  const [text, setText] = useState("");
+  const [log, setLog] = useState<Exchange[]>([]);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const fine = window.matchMedia("(pointer: fine)").matches;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!fine || calm) return;
+
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+    const apply = () => {
+      frame = 0;
+      const layers: [HTMLElement | null, number][] = [
+        [glow.current, LAYERS.glow],
+        [mark.current, LAYERS.mark],
+        [person.current, LAYERS.person],
+      ];
+      for (const [el, k] of layers) {
+        if (el) el.style.transform = `translate3d(${x * k}px, ${y * k * 0.6}px, 0)`;
+      }
+    };
+    const onMove = (e: PointerEvent) => {
+      x = e.clientX / window.innerWidth - 0.5;
+      y = e.clientY / window.innerHeight - 0.5;
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (log.length) last.current?.scrollIntoView?.({ block: "nearest" });
+  }, [log]);
+
+  const ask = (question: string, topic: Topic | null) => {
+    const entry = { id: nextId.current++, question, topic };
+    setLog((prev) => [...prev, entry].slice(-MAX_EXCHANGES));
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const q = text.trim();
+    if (!q) return;
+    ask(q, routeQuestion(q));
+    setText("");
+    input.current?.focus();
+  };
+
+  const chips = mounted
+    ? topics.map((t) => (
+        <li key={t.id}>
+          <button type="button" className={chipClass} onClick={() => ask(t.question, t.id)}>
+            {t.label}
+          </button>
+        </li>
+      ))
+    : topics.map((t) => (
+        <li key={t.id}>
+          <a href={`#${t.sectionId}`} className={chipClass}>
+            {t.label}
+          </a>
+        </li>
+      ));
+
+  return (
+    <section aria-label="Introduction" className="chat-hero">
+      <div ref={mark} className="chat-hero__watermark" aria-hidden="true">
+        Sainarayan
+      </div>
+      <div className="chat-hero__inner">
+        <div className="chat-hero__copy">
+          <p className="text-lg font-semibold text-ink sm:text-xl">
+            Hey, I&apos;m Sainarayan <span aria-hidden="true">👋</span>
+          </p>
+          <p className="text-sm text-ink-muted">{profile.name}</p>
+          <h1 className="mt-2 text-balance text-[1.375rem] font-bold tracking-tight text-accent sm:text-4xl">
+            {profile.headline}
+          </h1>
+        </div>
+        <div className="chat-hero__stage">
+          <div ref={glow} className="chat-hero__glow" aria-hidden="true" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- static export; avatar is a pre-sized webp pair */}
+          <img
+            ref={person}
+            className="chat-hero__person"
+            src={withBase("/avatar/avatar-962.webp")}
+            srcSet={`${withBase("/avatar/avatar-640.webp")} 672w, ${withBase("/avatar/avatar-962.webp")} 1010w`}
+            sizes="(min-width: 1024px) 420px, 70vw"
+            width={1010}
+            height={962}
+            alt="Photo of Sainarayan Rajasekaran"
+            fetchPriority="high"
+            loading="eager"
+            decoding="async"
+          />
+        </div>
+        <div className="chat-hero__ask">
+          {mounted ? (
+            <form onSubmit={onSubmit} className="chat-hero__form">
+              <label htmlFor="chat-input" className="sr-only">
+                Ask a question
+              </label>
+              <input
+                id="chat-input"
+                ref={input}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setText("");
+                }}
+                type="text"
+                autoComplete="off"
+                placeholder="Ask me anything…"
+                className="min-h-12 min-w-0 flex-1 bg-transparent px-5 text-base text-ink placeholder:text-ink-muted focus:outline-none"
+              />
+              <button
+                type="submit"
+                aria-label="Send question"
+                className="m-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-canvas transition-opacity hover:opacity-90"
+              >
+                <Send aria-hidden="true" size={18} />
+              </button>
+            </form>
+          ) : (
+            <div className="chat-hero__form" aria-hidden="true" />
+          )}
+          <ul className="mt-3 flex flex-wrap justify-center gap-2" aria-label="Topics">
+            {chips}
+          </ul>
+        </div>
+        {mounted ? (
+          <div className="chat-hero__panel" data-open={log.length > 0}>
+            {log.length > 0 ? (
+              <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-1">
+                <p className="text-xs text-ink-muted">Answers come from my CV — no AI yet.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLog([]);
+                    input.current?.focus();
+                  }}
+                  className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-accent underline underline-offset-4"
+                >
+                  Clear chat
+                </button>
+              </div>
+            ) : null}
+            <div role="log" aria-live="polite" aria-label="Chat" className={log.length ? "space-y-4 p-4" : undefined}>
+              {log.map((x, i) => {
+                const t = topics.find((c) => c.id === x.topic);
+                return (
+                  <div key={x.id} ref={i === log.length - 1 ? last : undefined} className="space-y-3">
+                    <p className="chat-hero__bubble chat-hero__bubble--user">{x.question}</p>
+                    <div className="chat-hero__bubble chat-hero__bubble--answer">
+                      {t ? (
+                        <ChatAnswer topic={t.id} sectionId={t.sectionId} />
+                      ) : (
+                        <div className="space-y-3">
+                          <p>{FALLBACK}</p>
+                          <ul className="flex flex-wrap gap-2">
+                            {topics.map((c) => (
+                              <li key={c.id}>
+                                <button type="button" className={chipClass} onClick={() => ask(c.question, c.id)}>
+                                  {c.label}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}

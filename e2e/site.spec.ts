@@ -279,42 +279,101 @@ test.describe("stack strip and sidebar spacing", () => {
   });
 });
 
-test.describe("depth hero", () => {
-  test("hero, h1 and avatar are visible; avatar loads under the base path", async ({ page }) => {
+test.describe("chat hero", () => {
+  const ask = (page: import("@playwright/test").Page) => page.getByLabel("Ask a question");
+
+  for (const vp of [
+    { w: 1440, h: 900 },
+    { w: 360, h: 740 },
+  ]) {
+    test(`first screen shows name, headline, photo and ask box at ${vp.w}x${vp.h}`, async ({ page }) => {
+      await page.setViewportSize({ width: vp.w, height: vp.h });
+      await page.goto("./", { waitUntil: "networkidle" });
+      const hero = page.locator(".chat-hero");
+      await expect(hero.getByText("Sainarayan Rajasekaran", { exact: true })).toBeInViewport();
+      await expect(hero.locator("h1")).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("h1")).toHaveCount(1);
+      await expect(hero.getByRole("img", { name: "Photo of Sainarayan Rajasekaran" })).toBeInViewport({ ratio: 1 });
+      await expect(ask(page)).toBeInViewport({ ratio: 1 });
+      await expect(hero.getByRole("button", { name: "Contact" })).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  test("avatar loads under the base path; watermark is aria-hidden and h1 is not covered", async ({ page }) => {
     const avatar: number[] = [];
     page.on("response", (r) => {
       if (r.url().includes("/portfolio/avatar/")) avatar.push(r.status());
     });
     await page.goto("./", { waitUntil: "networkidle" });
-    await expect(page.locator(".depth-hero")).toBeVisible();
-    await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.locator(".depth-hero h1")).toBeVisible();
     const img = page.getByRole("img", { name: "Photo of Sainarayan Rajasekaran" });
-    await expect(img).toBeVisible();
     expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
     expect(avatar.length).toBeGreaterThan(0);
     expect(avatar.every((s) => s === 200)).toBe(true);
-    const box = (await page.locator(".depth-hero").boundingBox())!;
-    expect(box.height).toBeLessThanOrEqual(900);
-  });
-
-  test("giant name is aria-hidden and the h1 is not covered by the person", async ({ page }) => {
-    await page.goto("./");
-    await expect(page.locator(".depth-hero__bigname")).toHaveAttribute("aria-hidden", "true");
-    const topEl = await page.locator(".depth-hero h1").evaluate((el) => {
+    await expect(page.locator(".chat-hero__watermark")).toHaveAttribute("aria-hidden", "true");
+    const topEl = await page.locator(".chat-hero h1").evaluate((el) => {
       const r = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + 4, r.top + r.height / 2);
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return !!hit && (hit === el || el.contains(hit));
     });
     expect(topEl).toBe(true);
   });
 
+  test("asking how to contact shows Email, LinkedIn and GitHub in the log; no horizontal scroll", async ({ page }) => {
+    await page.goto("./", { waitUntil: "networkidle" });
+    await ask(page).fill("how can I contact you");
+    await page.getByRole("button", { name: "Send question" }).click();
+    const log = page.getByRole("log");
+    await expect(log.getByText("how can I contact you")).toBeVisible();
+    await expect(log.getByRole("link", { name: "Email" })).toBeVisible();
+    await expect(log.getByRole("link", { name: /LinkedIn/ })).toBeVisible();
+    await expect(log.getByRole("link", { name: /GitHub/ })).toBeVisible();
+    await expect(ask(page)).toBeFocused();
+    const { sw, cw } = await page.evaluate(() => ({
+      sw: document.documentElement.scrollWidth,
+      cw: document.documentElement.clientWidth,
+    }));
+    expect(sw).toBeLessThanOrEqual(cw);
+  });
+
+  test("a topic chip answers and Clear chat empties the log", async ({ page }) => {
+    await page.goto("./", { waitUntil: "networkidle" });
+    await page.locator(".chat-hero").getByRole("button", { name: "Projects" }).click();
+    await expect(page.getByRole("log").getByText("Fisher App")).toBeVisible();
+    await page.getByRole("button", { name: "Clear chat" }).click();
+    await expect(page.getByRole("log")).toBeEmpty();
+  });
+
+  for (const scheme of ["dark", "light"] as const) {
+    test.describe(`${scheme} theme with chat open`, () => {
+      test.use({ colorScheme: scheme });
+      test("axe wcag2a/wcag2aa has no violations", async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.goto("./", { waitUntil: "networkidle" });
+        await page.locator(".chat-hero").getByRole("button", { name: "Contact" }).click();
+        await page.locator(".chat-hero").getByRole("button", { name: "Projects" }).click();
+        await ask(page).fill("asdf");
+        await ask(page).press("Enter");
+        await expect(page.getByRole("log").getByText("I can answer about my work")).toBeVisible();
+        const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+        expect(
+          results.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
+        ).toEqual([]);
+      });
+    });
+  }
+
   test.describe("without JavaScript", () => {
     test.use({ javaScriptEnabled: false });
-    test("hero h1 and image are visible", async ({ page }) => {
+    test("h1, photo and chip links are present and jump to sections", async ({ page }) => {
       await page.goto("./");
-      await expect(page.locator(".depth-hero h1")).toBeVisible();
+      await expect(page.locator(".chat-hero h1")).toBeVisible();
       await expect(page.getByRole("img", { name: "Photo of Sainarayan Rajasekaran" })).toBeVisible();
+      await expect(page.getByLabel("Ask a question")).toHaveCount(0);
+      const chips = page.locator(".chat-hero").getByRole("list", { name: "Topics" }).getByRole("link");
+      await expect(chips).toHaveCount(6);
+      await chips.filter({ hasText: "Skills" }).click();
+      await expect(page).toHaveURL(/#skills$/);
+      await expect(page.locator("#skills-heading")).toBeInViewport();
     });
   });
 });
