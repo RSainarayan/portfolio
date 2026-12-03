@@ -73,6 +73,9 @@ The AI chat (phase 2) is planned in `docs/superpowers/`. Progress and the next
 task are in [HANDOFF.md](HANDOFF.md). Agents and the owner working without
 Claude should start with [GEMINI.md](GEMINI.md), which lists the project rules.
 
+Grounding evals (`chat-worker/evals/`): live result pending (owner-gated, needs API keys; see HANDOFF.md). The
+offline `--dry` mode (mocked models, real retrieval) runs in the chat-worker tests.
+
 ## How it was built
 
 The site was built in a multi-agent workflow using Claude Code: an agent per

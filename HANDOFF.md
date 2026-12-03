@@ -17,7 +17,7 @@ every task: tick the task, set the next task, and refresh "Current state".
 - [x] Task 5: Hybrid retrieval
 - [x] Task 6: Model layer — Claude, Gemini, tools, fallback
 - [x] Task 7: Site client — streaming answers, tools, trace panel
-- [ ] Task 8: Grounding and retrieval evals
+- [x] Task 8: Grounding and retrieval evals (dry mode done; live run owner-gated, Task 10)
 - [ ] Task 9: CI, deploy workflows and docs
 - [ ] Task 10: Owner setup, local demo, deploy (owner-gated)
 
@@ -58,11 +58,17 @@ every task: tick the task, set the next task, and refresh "Current state".
   with "Scripted answer (AI unavailable)". Timers: 8 s to the first event of any kind, 20 s idle between events, 45 s total
   (`FIRST_EVENT_MS`, `IDLE_MS`, `TOTAL_MS`). The e2e build sets `NEXT_PUBLIC_CHAT_URL=http://localhost:4173/chat-mock`
   in `playwright.config.ts`; `e2e/chat-ai.spec.ts` mocks it with `page.route`.
+- Task 8 added `chat-worker/evals/` (`cases.ts` 38 cases, `check.ts` deterministic checks + prices, `run.ts`, `eval.test.ts`).
+  `npm run eval -- --dry` is network-free (real keyword retrieval, mocked runners) and runs inside `npx vitest run`.
+  Live run is owner-gated (needs keys + spend approval), not yet done; README says so. Exact command (keys from env,
+  never printed): `cd chat-worker && ANTHROPIC_API_KEY=... GEMINI_API_KEY=... npm run eval -- --model both`
+  (or `--model claude` / `--model gemini`). Live uses keyword-only retrieval. Known gap: no stemming, so
+  "awards" does not retrieve the singular "Award" passage.
 - Nothing is deployed. Nothing is pushed by these tasks.
 
 ## Next task
 
-Task 8: Grounding and retrieval evals. Plan section "Task 8". Run it by hand or with
+Task 9: CI, deploy workflows and docs. Plan section "Task 9". Run it by hand or with
 `scripts/agent-runner.sh` (see "Automatic runners" below).
 
 ## Automatic runners
