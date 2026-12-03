@@ -67,6 +67,12 @@ a warning or report the privacy test as skipped. Never commit
 The earlier Vercel instructions no longer apply; there is no Vercel project
 and no server-side runtime.
 
+## Continuing the work
+
+The AI chat (phase 2) is planned in `docs/superpowers/`. Progress and the next
+task are in [HANDOFF.md](HANDOFF.md). Agents and the owner working without
+Claude should start with [GEMINI.md](GEMINI.md), which lists the project rules.
+
 ## How it was built
 
 The site was built in a multi-agent workflow using Claude Code: an agent per
