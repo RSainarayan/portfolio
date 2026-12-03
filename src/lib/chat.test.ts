@@ -35,6 +35,25 @@ describe("routeQuestion", () => {
     expect(routeQuestion(q)).toBe(topic);
   });
 
+  it.each([
+    ["Tell me about Egtrade", "experience"],
+    ["Tell me about your projects", "projects"],
+    ["Tell me about your skills", "skills"],
+    ["Tell me about yourself", "me"],
+    ["Tell me about", "me"],
+    ["Who are you?", "me"],
+    ["the whole stack", "skills"],
+    ["Are you open to work?", "contact"],
+    ["Where are you based?", "contact"],
+    ["Do you have a CV?", "me"],
+  ])("weak keywords: %s -> %s", (q, topic) => {
+    expect(routeQuestion(q)).toBe(topic);
+  });
+
+  it("does not treat 'whole' as 'who'", () => {
+    expect(routeQuestion("whole thing")).toBeNull();
+  });
+
   it("is case-insensitive and ignores punctuation", () => {
     expect(routeQuestion("HOW CAN I CONTACT YOU???")).toBe("contact");
     expect(routeQuestion("  ...rAg, MCP!  ")).toBe("ai-work");

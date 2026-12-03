@@ -148,6 +148,7 @@ export function ChatHero() {
                   if (e.key === "Escape") setText("");
                 }}
                 type="text"
+                maxLength={200}
                 autoComplete="off"
                 placeholder="Ask me anything…"
                 className="min-h-12 min-w-0 flex-1 bg-transparent px-5 text-base text-ink placeholder:text-ink-muted focus:outline-none"
@@ -188,7 +189,7 @@ export function ChatHero() {
               {log.map((x, i) => {
                 const t = topics.find((c) => c.id === x.topic);
                 return (
-                  <div key={x.id} ref={i === log.length - 1 ? last : undefined} className="space-y-3">
+                  <div key={x.id} ref={i === log.length - 1 ? last : undefined} className="chat-hero__exchange space-y-3">
                     <p className="chat-hero__bubble chat-hero__bubble--user">{x.question}</p>
                     <div className="chat-hero__bubble chat-hero__bubble--answer">
                       {t ? (
