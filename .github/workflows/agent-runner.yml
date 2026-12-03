@@ -16,6 +16,7 @@ concurrency:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   run:
@@ -29,6 +30,7 @@ jobs:
         with:
           ref: ai-chat
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -70,6 +72,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: ${{ steps.prep.outputs.implementer }}
           claude_args: >-
             --max-turns 80
@@ -108,19 +111,26 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: ${{ steps.prep.outputs.reviewer }}
           claude_args: >-
             --max-turns 40
             --allowedTools "Read,Glob,Grep,Bash(npm *),Bash(npx *),Bash(git status*),Bash(git diff*)"
 
-      - name: Switch to Gemini branch for review
+      # Claude implemented but its review failed: keep Claude's commits on ai-chat and
+      # run Gemini as review-only (no edits, default approval mode, prompt says review only).
+      - name: Reviewer (Gemini, review-only)
         if: steps.claude.outcome == 'success' && steps.claude_review.outcome == 'failure'
-        run: |
-          set -euo pipefail
-          git switch -c "$GEMINI_BRANCH"
+        uses: google-github-actions/run-gemini-cli@07d4f8d2ee4a891b5e2541e0ea2c78536ed7147d
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          prompt: |
+            REVIEW ONLY: do not edit, create or delete any file and do not commit.
+            ${{ steps.prep.outputs.reviewer }}
+          settings: '{"general":{"defaultApprovalMode":"default"}}'
 
-      - name: Reviewer (Gemini)
-        if: steps.claude.outcome == 'failure' || steps.claude_review.outcome == 'failure'
+      - name: Reviewer (Gemini, after Gemini implementation)
+        if: steps.claude.outcome == 'failure'
         uses: google-github-actions/run-gemini-cli@07d4f8d2ee4a891b5e2541e0ea2c78536ed7147d
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
@@ -128,6 +138,8 @@ jobs:
 
       # ---- Push only the agent branch that was used ----
       - name: Push agent branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           current="$(git rev-parse --abbrev-ref HEAD)"
@@ -135,4 +147,5 @@ jobs:
             ai-chat|ai-chat-gemini) ;;
             *) echo "Refusing to push '${current}'" >&2; exit 1 ;;
           esac
-          git push origin "HEAD:refs/heads/${current}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            push "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${current}"
