@@ -99,7 +99,7 @@ package, tests and CI job) and the browser client in `src/lib/chatClient.ts`.
   the corpus or a model. The worker stores no questions or answers and logs no question or answer text (only
   status, model, latency and token counts). Answers render as plain text, never HTML. For Anthropic and
   Google data handling, see their published terms.
-- **Evals.** `chat-worker/evals/` has 38 cases (CV facts, out-of-scope declines, injection attempts, tool
+- **Evals.** `chat-worker/evals/` has about 40 cases (CV facts, out-of-scope declines, injection attempts, tool
   use). `npm run eval -- --dry` is offline and runs inside the worker tests, but it does NOT test grounding or
   injection resistance: its mock answers from each case's own expectations, so it only checks the harness, the checker
   and retrieval recall. Live grounding result: pending (owner-gated, needs API keys). A green CI is not a grounding pass.
@@ -107,8 +107,8 @@ package, tests and CI job) and the browser client in `src/lib/chatClient.ts`.
 - **Gemini model source.** `gemini-3.5-flash-lite`, "Stable" with function calling supported, per
   https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite (checked 2026-12-03). Use a
   paid-tier Gemini key: on the free tier Google may use prompts to improve its products.
-- **Deploy.** `deploy.yml` also tests the worker on every run. The worker is deployed by hand-started workflow
-  "Deploy chat worker"; the site gets the worker URL from the repository variable `CHAT_URL`. Owner setup is in
+- **Deploy.** `deploy.yml` also tests the worker on every run. The worker is deployed by the manual workflow
+  "Deploy chat worker" (main only); the site gets the worker URL from the repository variable `CHAT_URL`. Owner setup is in
   [HANDOFF.md](HANDOFF.md).
 
 ## How it was built

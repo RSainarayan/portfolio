@@ -23,6 +23,6 @@ describe("index-corpus", () => {
   });
 
   it("prints the wrangler command", () => {
-    expect(insertCommand("v.ndjson")).toBe("npx wrangler vectorize insert portfolio-cv --file=v.ndjson");
+    expect(insertCommand("v.ndjson")).toBe("npx wrangler vectorize upsert portfolio-cv --file=v.ndjson");
   });
 });

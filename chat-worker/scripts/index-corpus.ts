@@ -1,4 +1,4 @@
-// Builds the NDJSON for `wrangler vectorize insert`. It makes NO network calls
+// Builds the NDJSON for `wrangler vectorize upsert`. It makes NO network calls
 // by itself unless run explicitly with Cloudflare credentials (Task 10, owner).
 //
 // The Vectorize index must match the embedding model (bge-small-en-v1.5 = 384
@@ -33,7 +33,7 @@ export async function buildNdjson(corpus: Passage[], embed: EmbedFn): Promise<st
 }
 
 export function insertCommand(file: string): string {
-  return `npx wrangler vectorize insert ${INDEX_NAME} --file=${file}`;
+  return `npx wrangler vectorize upsert ${INDEX_NAME} --file=${file}`;
 }
 
 /** Workers AI REST embedding, used only when run explicitly with credentials. */

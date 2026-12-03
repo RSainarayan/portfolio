@@ -3,6 +3,7 @@ name: Chat grounding eval (live)
 # Runs the live grounding eval against the real model APIs. Spends money, so it runs only on
 # manual dispatch and on pushes to main that touch chat-worker/. Never on pull requests
 # (forks must not be able to trigger paid runs or reach secrets).
+# Keys are exposed only to the steps that need them (never to install, checkout or setup steps).
 on:
   workflow_dispatch:
   push:
@@ -20,18 +21,19 @@ jobs:
   eval:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
+      # Booleans only: the key values are not readable in this step.
       - name: Choose models
         id: models
+        env:
+          HAS_ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          HAS_GEMINI: ${{ secrets.GEMINI_API_KEY != '' }}
         run: |
-          if [ -n "$ANTHROPIC_API_KEY" ] && [ -n "$GEMINI_API_KEY" ]; then
+          if [ "$HAS_ANTHROPIC" = "true" ] && [ "$HAS_GEMINI" = "true" ]; then
             echo "model=both" >> "$GITHUB_OUTPUT"
-          elif [ -n "$ANTHROPIC_API_KEY" ]; then
+          elif [ "$HAS_ANTHROPIC" = "true" ]; then
             echo "model=claude" >> "$GITHUB_OUTPUT"
-          elif [ -n "$GEMINI_API_KEY" ]; then
+          elif [ "$HAS_GEMINI" = "true" ]; then
             echo "model=gemini" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Skipping the live eval: neither ANTHROPIC_API_KEY nor GEMINI_API_KEY is set as a repository secret."
@@ -50,14 +52,18 @@ jobs:
           cache: npm
           cache-dependency-path: chat-worker/package-lock.json
 
+      # --ignore-scripts: the eval needs no install scripts (tsx and the SDKs are plain JS plus
+      # esbuild's prebuilt binary package), so dependency scripts never run.
       - name: Install worker dependencies
         if: steps.models.outputs.model != ''
         working-directory: chat-worker
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Run live eval
         if: steps.models.outputs.model != ''
         working-directory: chat-worker
         env:
           EVAL_MODEL: ${{ steps.models.outputs.model }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: npm run eval -- --model "$EVAL_MODEL"

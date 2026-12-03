@@ -1,8 +1,11 @@
 name: Deploy chat worker
 
-# Manual only. Deploys the Cloudflare Worker and (re)indexes the corpus in Vectorize.
+# Manual only, and only from main. Deploys the Cloudflare Worker and upserts the corpus vectors
+# into Vectorize (upsert replaces vectors with the same id; it does NOT delete passages that no
+# longer exist. If passages were removed, recreate the index first, see HANDOFF.md).
 # Prerequisites (owner, once): Vectorize index `portfolio-cv` exists, and the Worker secrets
 # ANTHROPIC_API_KEY / GEMINI_API_KEY were set with `wrangler secret put` (see HANDOFF.md).
+# Secrets are exposed only to the steps that use them.
 on:
   workflow_dispatch:
 
@@ -15,16 +18,22 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    timeout-minutes: 20
     steps:
-      - name: Check Cloudflare credentials
+      - name: Check Cloudflare credentials and privacy blocklist are configured
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_BLOCKLIST: ${{ secrets.PRIVACY_BLOCKLIST != '' }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+          if [ "$HAS_TOKEN" != "true" ] || [ "$HAS_ACCOUNT" != "true" ]; then
             echo "::error::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets first."
+            exit 1
+          fi
+          if [ "$HAS_BLOCKLIST" != "true" ]; then
+            echo "::error::The PRIVACY_BLOCKLIST secret is missing; refusing to index data without the privacy check."
             exit 1
           fi
 
@@ -36,8 +45,30 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: chat-worker/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            chat-worker/package-lock.json
 
+      # The worker bundle and the corpus import ../src, so the root project is needed too.
+      # Install scripts are skipped for the root project (nothing there needs them).
+      - name: Install root dependencies
+        run: npm ci --ignore-scripts
+
+      # Same fresh project data the site build uses, so the worker and the site agree.
+      - name: Fetch GitHub project data
+        run: npm run github:data
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # corpus.test.ts builds the corpus (incl. the fresh data) and checks it against the blocklist.
+      - name: Privacy blocklist test on the corpus
+        run: npx vitest run src/lib/corpus.test.ts
+        env:
+          CI: "true"
+          PRIVACY_BLOCKLIST: ${{ secrets.PRIVACY_BLOCKLIST }}
+
+      # Scripts stay ON here: wrangler pulls in workerd/esbuild, which may need their postinstall.
+      # No secrets are present in this step.
       - name: Install worker dependencies
         working-directory: chat-worker
         run: npm ci
@@ -51,10 +82,19 @@ jobs:
       - name: Deploy worker
         working-directory: chat-worker
         run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Build corpus vectors
         working-directory: chat-worker
         run: npx tsx scripts/index-corpus.ts vectors.ndjson
-      - name: Insert vectors into Vectorize
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Upsert vectors into Vectorize
         working-directory: chat-worker
-        run: npx wrangler vectorize insert portfolio-cv --file=vectors.ndjson
+        run: npx wrangler vectorize upsert portfolio-cv --file=vectors.ndjson
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
