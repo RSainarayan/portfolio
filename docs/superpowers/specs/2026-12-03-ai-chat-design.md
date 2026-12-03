@@ -183,13 +183,42 @@ Claude Code agents cannot switch to Gemini, and when Claude usage runs out the s
 - `GEMINI.md` with the project rules (CV-only content, privacy blocklist, no secrets, approve locally before
   deploy), so the owner can continue with Google's Gemini CLI on his own machine.
 
+### Automatic switch-over for the build agents (owner chose both A and B, with reviews)
+Facts checked 2026-12-03 (docs: code.claude.com headless/cli-reference/errors/github-actions; gemini-cli README,
+docs/cli/headless.md, cli-reference.md; run-gemini-cli README):
+- Claude Code headless: `claude -p`, `--output-format json` (result has `is_error`, `subtype`, `result`),
+  `--permission-mode acceptEdits`, `--allowedTools`, `--model`, `--max-turns`. **No documented usage-limit exit
+  code or subtype**; detection is a heuristic: non-zero exit / `is_error` plus matching the documented messages
+  ("You've hit your session limit", "You've hit your weekly limit", "monthly spend limit",
+  "Credit balance is too low", "Request rejected (429)").
+- Gemini CLI: `@google/gemini-cli`, `gemini -p`, `--approval-mode auto_edit`, `-m`, `--output-format json`
+  (`response`, `stats`, `error`), exit 1 on API failure; auth `GEMINI_API_KEY`. **Its README says free individual
+  and Google AI Pro/Ultra access moved to Antigravity CLI (`agy`) on 2026-06-18**; API keys remain supported.
+  GEMINI.md auto-loading is implied but not explicitly confirmed.
+- GitHub: `anthropics/claude-code-action@v1` (auth `claude_code_oauth_token` from `claude setup-token` —
+  uses the owner's Claude subscription — or `anthropic_api_key`); `google-github-actions/run-gemini-cli`
+  (no releases → pin a commit SHA; inputs `prompt`, `gemini_api_key`, `gemini_model`, `settings`).
+
+**A. Local runner** `scripts/agent-runner.sh` (+ tested Node helpers): picks the next unticked task in
+`HANDOFF.md`, runs an implementer then a reviewer pass with Claude headless; if a run hits the usage-limit
+heuristic, re-runs that pass with Gemini CLI. Claude works on `ai-chat`; Gemini works only on
+`ai-chat-gemini`. Tests must pass before a task is ticked. One task per invocation by default (`--loop` to
+continue), then it stops for the owner. Never `--dangerously-skip-permissions`; never deploys; never reads or
+writes secrets.
+
+**B. GitHub workflow** `.github/workflows/agent-runner.yml` (`workflow_dispatch` only): Claude action step
+with `continue-on-error`; if it fails for any reason, a Gemini step runs the same task on `ai-chat-gemini`.
+Then a review step (same order). Pushes to the agent branch only; the owner merges. Least-privilege permissions.
+
 ## Owner actions needed (with step-by-step help)
 1. Anthropic Console: create an API key; set the monthly spend limit.
 2. Cloudflare: create a free account and an API token for Workers.
 3. Add GitHub secrets (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN`); keys never pasted in chat.
 4. Name the repos to include as project cards (allowlist).
 5. Create a Gemini API key with a spending limit; add it as a Worker secret (via the setup steps, not chat).
-6. This cloud session needs network access to api.anthropic.com, Google's Gemini API and Cloudflare's API to test and deploy.
+6. For the runners: Claude Code and Gemini CLI on his computer; GitHub secrets `CLAUDE_CODE_OAUTH_TOKEN` and
+   `GEMINI_API_KEY`.
+7. This cloud session needs network access to api.anthropic.com, Google's Gemini API and Cloudflare's API to test and deploy.
 
 ## Left to the builder
 Stream format; rate-limit mechanism; file layout inside `chat-worker/`; exact prompt wording within the
