@@ -41,6 +41,14 @@ describe("retrieval", () => {
     expect((await retrieve("shared token", many, null)).length).toBe(9);
   });
 
+  it("asks the embedder for at most 50 matches (Vectorize topK cap with metadata)", async () => {
+    const asked: number[] = [];
+    const big = Array.from({ length: 80 }, (_, i) => mk(`p${i}`, `word${i}`));
+    await retrieve("word1", big, { search: async (_q, k) => (asked.push(k), []) });
+    await retrieve("beta", small, { search: async (_q, k) => (asked.push(k), []) });
+    expect(asked).toEqual([50, 4]);
+  });
+
   it("embedder failure falls back to keyword only", async () => {
     const boom: Embedder = { search: async () => { throw new Error("down"); } };
     const out = await retrieve("beta", small, boom);

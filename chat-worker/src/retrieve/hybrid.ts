@@ -33,7 +33,7 @@ export async function retrieve(
   let vecList: { id: string; score: number }[] = [];
   if (embedder) {
     try {
-      vecList = (await embedder.search(q, pool)).filter((m) => byId.has(m.id));
+      vecList = (await embedder.search(q, Math.min(pool, 50))).filter((m) => byId.has(m.id));
     } catch {
       vecList = [];
     }

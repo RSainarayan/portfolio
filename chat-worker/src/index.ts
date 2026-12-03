@@ -1,6 +1,7 @@
 import type { ChatEvent, ChatErrorReason, ChatRequest } from "../../src/lib/chatProtocol";
 import { chooseLimiter, type Limiter } from "./limits";
 import type { LimiterDO } from "./limiterDO";
+import { liveAnswer } from "./answer";
 import { parseRequest } from "./request";
 
 export { LimiterDO } from "./limiterDO";
@@ -15,11 +16,11 @@ export interface Env {
   ALLOW_LOCALHOST?: string;
   LIMITER?: string; // "do" (default, fail closed) | "memory" (tests/dev only)
   LIMITER_DO?: DurableObjectNamespace<LimiterDO>;
-  AI: Ai;
-  VECTORS: VectorizeIndex;
+  AI?: Ai; // optional: without AI + VECTORS, retrieval is keyword-only
+  VECTORS?: VectorizeIndex;
 }
 
-/** Seam for Tasks 5 and 6: retrieval + model runners plug in here. */
+/** Seam: retrieval + model runners plug in here (see answer.ts). */
 export type AnswerFn = (req: ChatRequest, env: Env, signal: AbortSignal) => AsyncIterable<ChatEvent>;
 
 export const stubAnswer: AnswerFn = async function* () {
@@ -160,7 +161,7 @@ export function createHandler(deps: HandlerDeps = {}) {
   };
 }
 
-const handler = createHandler();
+const handler = createHandler({ answer: liveAnswer });
 
 export default {
   fetch: (request: Request, env: Env) => handler(request, env),

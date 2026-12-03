@@ -1,0 +1,84 @@
+import { FinishReason, FunctionCallingConfigMode, GoogleGenAI, type Content, type GenerateContentParameters, type GenerateContentResponse, type Part } from "@google/genai";
+import { systemPrompt } from "../prompt";
+import { toolDefs } from "../tools";
+import { MAX_CALLS, MAX_OUTPUT_TOKENS, ModelError, historyPairs, makeSink, type ModelRunner } from "./common";
+
+// Source: ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite (Stable, function calling supported), checked 2026-12-03
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+export interface GeminiClientLike {
+  models: { generateContentStream(params: GenerateContentParameters): Promise<AsyncIterable<GenerateContentResponse>> };
+}
+
+export function createGeminiClient(apiKey: string): GeminiClientLike {
+  return new GoogleGenAI({ apiKey });
+}
+
+const BLOCKED = new Set<string>([
+  FinishReason.SAFETY,
+  FinishReason.BLOCKLIST,
+  FinishReason.PROHIBITED_CONTENT,
+  FinishReason.SPII,
+  FinishReason.RECITATION,
+]);
+
+const functionDeclarations = toolDefs.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.schema }));
+
+/** Gemini is the last resort: every failure is a plain error (the site then shows the scripted answer). */
+export function geminiRunner(client: GeminiClientLike): ModelRunner {
+  return {
+    async run(req, passages, emit, signal) {
+      const sink = makeSink(emit, passages, GEMINI_MODEL);
+      const contents: Content[] = historyPairs(req).map((m) => ({
+        role: m.role === "user" ? "user" : "model",
+        parts: [{ text: m.text }],
+      }));
+
+      try {
+        for (let call = 0; call < MAX_CALLS; call++) {
+          const stream = await client.models.generateContentStream({
+            model: GEMINI_MODEL,
+            contents,
+            config: {
+              systemInstruction: systemPrompt(passages),
+              tools: [{ functionDeclarations }],
+              toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.AUTO } },
+              maxOutputTokens: MAX_OUTPUT_TOKENS,
+              abortSignal: signal,
+            },
+          });
+          const modelParts: Part[] = [];
+          const calls: { name: string; args: unknown }[] = [];
+          let usage = { in: 0, out: 0 };
+          let blocked = false;
+          for await (const chunk of stream) {
+            if (chunk.promptFeedback?.blockReason) blocked = true;
+            const cand = chunk.candidates?.[0];
+            if (cand?.finishReason && BLOCKED.has(cand.finishReason)) blocked = true;
+            for (const part of cand?.content?.parts ?? []) {
+              modelParts.push(part);
+              if (part.thought) continue;
+              if (part.text) sink.text(part.text);
+              if (part.functionCall?.name) calls.push({ name: part.functionCall.name, args: part.functionCall.args ?? {} });
+            }
+            if (chunk.usageMetadata)
+              usage = { in: chunk.usageMetadata.promptTokenCount ?? usage.in, out: chunk.usageMetadata.candidatesTokenCount ?? usage.out };
+          }
+          sink.addTokens(usage.in, usage.out);
+          if (blocked) throw new ModelError("refusal", false);
+          for (const c of calls) sink.tool(c.name, c.args);
+          if (sink.hasText || calls.length === 0 || call === MAX_CALLS - 1) break;
+
+          // Tools-only reply: one follow-up with synthetic ok results; the model parts are kept as received.
+          contents.push(
+            { role: "model", parts: modelParts },
+            { role: "user", parts: calls.map((c) => ({ functionResponse: { name: c.name, response: { result: "ok" } } })) },
+          );
+        }
+      } catch (e) {
+        throw e instanceof ModelError ? e : new ModelError("upstream", false);
+      }
+      sink.finish();
+    },
+  };
+}

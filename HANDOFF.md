@@ -15,7 +15,7 @@ every task: tick the task, set the next task, and refresh "Current state".
 - [x] Task 3: GitHub project cards and commit totals
 - [x] Task 4: Worker scaffold — request validation, CORS, limits, kill switch
 - [x] Task 5: Hybrid retrieval
-- [ ] Task 6: Model layer — Claude, Gemini, tools, fallback
+- [x] Task 6: Model layer — Claude, Gemini, tools, fallback
 - [ ] Task 7: Site client — streaming answers, tools, trace panel
 - [ ] Task 8: Grounding and retrieval evals
 - [ ] Task 9: CI, deploy workflows and docs
@@ -45,12 +45,19 @@ every task: tick the task, set the next task, and refresh "Current state".
   2026-12-03; re-check before deploy): Vectorize Free = 30M queried vector dims/month, 5M stored dims,
   100 indexes; Workers AI Free = 10,000 neurons/day, bge-small-en-v1.5 = 1,841 neurons per M input tokens.
   About 50 passages x 384 dims is far inside the free tier.
+- Task 6 added the model layer in `chat-worker/src/` (`prompt.ts`, `tools.ts`, `answer.ts`, `models/claude.ts`,
+  `models/gemini.ts`, `models/common.ts`) and wired `liveAnswer` into `index.ts` (secrets `ANTHROPIC_API_KEY`,
+  `GEMINI_API_KEY`; `AI`/`VECTORS` bindings optional, keyword-only when missing). Models: Claude `claude-haiku-5-5`
+  (primary, no retries, 8 s first-token timeout), Gemini `gemini-3.5-flash-lite` (fallback on 429/402/403/5xx/connection/
+  timeout; source ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite, Stable, function calling supported,
+  checked 2026-12-03). Owner should use a paid-tier Gemini key: on the free tier Google may use prompts to improve
+  its products. Tests use mocked SDK clients only; real calls are untested until the Task 8 evals / Task 10 demo.
 - No chat UI exists yet. The site is still phase 1 (scripted answers).
 - Nothing is deployed. Nothing is pushed by these tasks.
 
 ## Next task
 
-Task 6: Model layer — Claude, Gemini, tools, fallback. Plan section "Task 6". Run it by hand or with
+Task 7: Site client — streaming answers, tools, trace panel. Plan section "Task 7". Run it by hand or with
 `scripts/agent-runner.sh` (see "Automatic runners" below).
 
 ## Automatic runners
