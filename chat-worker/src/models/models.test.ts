@@ -5,7 +5,8 @@ import type { Retrieved } from "../retrieve/hybrid";
 import type { Env } from "../index";
 import { claudeRunner } from "./claude";
 import { geminiRunner } from "./gemini";
-import { answer, liveAnswer, TOTAL_CAP_MS } from "../answer";
+import { answer, liveAnswer, TOTAL_CAP_MS, FIT_K, FIT_QUERY_CHARS, retrievalQuery } from "../answer";
+import { makeSink, maxOutputTokens } from "./common";
 import { createHandler } from "../index";
 import { ModelError } from "./common";
 
@@ -524,5 +525,73 @@ describe("liveAnswer", () => {
     expect(sdkSignal!.aborted).toBe(false);
     await reader.cancel();
     await vi.waitFor(() => expect(sdkSignal!.aborted).toBe(true));
+  });
+});
+
+describe("fit mode", () => {
+  const fitReq: ChatRequest = {
+    question: "Does he fit?",
+    history: [],
+    attachment: { name: "jd.txt", text: "J".repeat(3000) },
+  };
+  it("retrievalQuery and FIT_K wiring", async () => {
+    expect(FIT_K).toBe(14);
+    expect(FIT_QUERY_CHARS).toBe(2000);
+    expect(retrievalQuery(req)).toBe(req.question);
+    expect(retrievalQuery(fitReq)).toBe("Does he fit?\n" + "J".repeat(2000));
+    const spy = vi.fn(async (..._a: unknown[]) => passages);
+    const gemini = fakeRunner(async (e) => e({ type: "text", delta: "x" }));
+    await answer(fitReq, env({ CHAT_PRIMARY: "gemini" }), { ...deps(null, gemini), retrieve: spy as never }, () => {}, signal);
+    expect(spy.mock.calls[0][0]).toBe(retrievalQuery(fitReq));
+    expect(spy.mock.calls[0][3]).toBe(14);
+    await answer(req, env({ CHAT_PRIMARY: "gemini" }), { ...deps(null, gemini), retrieve: spy as never }, () => {}, signal);
+    expect(spy.mock.calls[1][3]).toBeUndefined();
+  });
+  it("maxOutputTokens", () => {
+    expect(maxOutputTokens(req)).toBe(800);
+    expect(maxOutputTokens(fitReq)).toBe(1200);
+  });
+  it("makeSink emits a fit event per valid report_fit and cites its evidence", () => {
+    const { events, emit } = collect();
+    const sink = makeSink(emit, passages, "m");
+    sink.tool("report_fit", { items: [{ requirement: "A", status: "matched", evidence: ["core", "nope"] }] });
+    sink.tool("report_fit", { items: [{ requirement: "B", status: "partial", evidence: ["fact-about-1"] }] });
+    sink.tool("report_fit", { items: "bad" });
+    sink.finish();
+    const fits = events.filter((e) => e.type === "fit");
+    expect(fits).toEqual([
+      { type: "fit", items: [{ requirement: "A", status: "matched", evidence: ["core"] }] },
+      { type: "fit", items: [{ requirement: "B", status: "partial", evidence: ["fact-about-1"] }] },
+    ]);
+    expect(events).toContainEqual({ type: "tool", name: "report_fit", input: { items: "bad" }, ok: false });
+    expect((events.at(-1) as Extract<ChatEvent, { type: "trace" }>).cited.sort()).toEqual(["core", "fact-about-1"]);
+  });
+  it("claude: 1200 tokens + report_fit with an attachment; 800 and none without; text-only is fine", async () => {
+    const c = client(textStream(["ok"]), textStream(["ok"]));
+    await claudeRunner(c as never).run(fitReq, passages, () => {}, signal);
+    await claudeRunner(c as never).run(req, passages, () => {}, signal);
+    const [a] = c.messages.stream.mock.calls[0];
+    const [b] = c.messages.stream.mock.calls[1];
+    expect(a.max_tokens).toBe(1200);
+    expect(a.tools.map((t: { name: string }) => t.name)).toContain("report_fit");
+    expect(a.tools.every((t: { strict: boolean }) => t.strict === true)).toBe(true);
+    expect(a.system).toContain("<job_description");
+    expect(b.max_tokens).toBe(800);
+    expect(b.tools.map((t: { name: string }) => t.name)).not.toContain("report_fit");
+    expect(b.system).not.toContain("job_description");
+  });
+  it("gemini: same budget and tool switch", async () => {
+    const mk = () => ({ models: { generateContentStream: vi.fn(async () => (async function* () { yield { candidates: [{ content: { parts: [{ text: "ok" }] } }] }; })()) } });
+    const g = mk();
+    await geminiRunner(g as never).run(fitReq, passages, () => {}, signal);
+    const p1 = (g.models.generateContentStream.mock.calls[0] as any)[0];
+    expect(p1.config.maxOutputTokens).toBe(1200);
+    expect(p1.config.tools[0].functionDeclarations.map((d: { name: string }) => d.name)).toContain("report_fit");
+    expect(p1.config.systemInstruction).toContain("<job_description");
+    const g2 = mk();
+    await geminiRunner(g2 as never).run(req, passages, () => {}, signal);
+    const p2 = (g2.models.generateContentStream.mock.calls[0] as any)[0];
+    expect(p2.config.maxOutputTokens).toBe(800);
+    expect(p2.config.tools[0].functionDeclarations.map((d: { name: string }) => d.name)).not.toContain("report_fit");
   });
 });

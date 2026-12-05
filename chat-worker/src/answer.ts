@@ -10,6 +10,14 @@ import { vectorizeEmbedder } from "./retrieve/vector";
 /** Wall-clock cap per runner (all of its model calls). Aborts through the AbortSignal. */
 export const TOTAL_CAP_MS = 25_000;
 
+export const FIT_K = 14;
+export const FIT_QUERY_CHARS = 2000;
+
+/** The question, plus the start of the job description when there is one. */
+export function retrievalQuery(req: ChatRequest): string {
+  return req.attachment ? `${req.question}\n${req.attachment.text.slice(0, FIT_QUERY_CHARS)}` : req.question;
+}
+
 export interface AnswerDeps {
   claude: ModelRunner;
   gemini: ModelRunner;
@@ -32,7 +40,9 @@ export async function answer(
   const corpus = deps.corpus ?? buildCorpus();
   // Keyword-only when either binding is missing.
   const embedder = env.AI && env.VECTORS ? vectorizeEmbedder(env.AI as never, env.VECTORS as never) : null;
-  const passages = await deps.retrieve(req.question, corpus, embedder);
+  const passages = await (req.attachment
+    ? deps.retrieve(retrievalQuery(req), corpus, embedder, FIT_K)
+    : deps.retrieve(retrievalQuery(req), corpus, embedder));
   emit({
     type: "passages",
     items: passages.map((r) => ({ id: r.passage.id, score: r.score, kw: r.kw ?? 0, vec: r.vec ?? 0 })),
@@ -44,7 +54,7 @@ export async function answer(
   for (const [i, runner] of order.entries()) {
     const runStart = Date.now();
     const track = (e: ChatEvent) => {
-      if (e.type === "text" || e.type === "tool") content = true;
+      if (e.type === "text" || e.type === "tool" || e.type === "fit") content = true;
       // Timings cover the whole answer (including a failed earlier attempt), not just this runner.
       if (e.type === "trace") e = { ...e, ms: { first: e.ms.first + (runStart - t0), total: Date.now() - t0 } };
       emit(e);

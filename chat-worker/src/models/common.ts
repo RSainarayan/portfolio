@@ -1,4 +1,4 @@
-import type { ChatErrorReason, ChatEvent, ChatRequest } from "../../../src/lib/chatProtocol";
+import type { ChatErrorReason, ChatEvent, ChatRequest, FitItem } from "../../../src/lib/chatProtocol";
 import type { Retrieved } from "../retrieve/hybrid";
 import { validateTool } from "../tools";
 
@@ -19,6 +19,8 @@ export class ModelError extends Error {
 /** Max model calls per question: the answer, plus one follow-up when it had tool calls and no text. */
 export const MAX_CALLS = 2;
 export const MAX_OUTPUT_TOKENS = 800;
+export const FIT_OUTPUT_TOKENS = 1200;
+export const maxOutputTokens = (req: ChatRequest): number => (req.attachment ? FIT_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS);
 /** Spec: switch models (or fail) when no first token arrives within 8 s. */
 export const FIRST_TOKEN_MS = 8000;
 
@@ -52,6 +54,12 @@ export function makeSink(emit: (e: ChatEvent) => void, passages: Retrieved[], mo
       touch();
       const v = validateTool(name, input, known);
       if (v.ok && name === "cite_facts") for (const id of (v.input as { ids: string[] }).ids) cited.add(id);
+      if (v.ok && name === "report_fit") {
+        const items = (v.input as { items: FitItem[] }).items;
+        for (const it of items) for (const id of it.evidence) cited.add(id);
+        emit({ type: "fit", items });
+        return;
+      }
       emit({ type: "tool", name, input: v.ok ? v.input : input, ok: v.ok });
     },
     addTokens(i: number, o: number) {

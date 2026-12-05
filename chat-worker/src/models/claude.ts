@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { systemPrompt } from "../prompt";
-import { toolDefs } from "../tools";
-import { FIRST_TOKEN_MS, MAX_CALLS, MAX_OUTPUT_TOKENS, ModelError, historyPairs, makeSink, type ModelRunner } from "./common";
+import { toolsFor } from "../tools";
+import { FIRST_TOKEN_MS, MAX_CALLS, ModelError, maxOutputTokens, historyPairs, makeSink, type ModelRunner } from "./common";
 
 export const CLAUDE_MODEL = "claude-haiku-5-5";
 
@@ -35,7 +35,7 @@ export function classifyClaudeError(e: unknown): ModelError {
   return new ModelError("upstream", false);
 }
 
-const tools: Anthropic.Tool[] = toolDefs.map((t) => ({
+const claudeTools = (fit: boolean): Anthropic.Tool[] => toolsFor(fit).map((t) => ({
   name: t.name,
   description: t.description,
   input_schema: t.schema as Anthropic.Tool.InputSchema,
@@ -46,7 +46,8 @@ export function claudeRunner(client: ClaudeClientLike): ModelRunner {
   return {
     async run(req, passages, emit, signal) {
       const sink = makeSink(emit, passages, CLAUDE_MODEL);
-      const system = systemPrompt(passages);
+      const system = systemPrompt(passages, req.attachment);
+      const tools = claudeTools(!!req.attachment);
       const messages: Anthropic.MessageParam[] = historyPairs(req).map((m) => ({ role: m.role, content: m.text }));
 
       for (let call = 0; call < MAX_CALLS; call++) {
@@ -67,7 +68,7 @@ export function claudeRunner(client: ClaudeClientLike): ModelRunner {
           const stream = client.messages.stream(
             {
               model: CLAUDE_MODEL,
-              max_tokens: MAX_OUTPUT_TOKENS,
+              max_tokens: maxOutputTokens(req),
               output_config: { effort: "low" },
               system,
               messages,

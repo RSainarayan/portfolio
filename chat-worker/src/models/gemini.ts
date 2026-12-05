@@ -8,12 +8,12 @@ import {
   type Part,
 } from "@google/genai";
 import { systemPrompt } from "../prompt";
-import { toolDefs } from "../tools";
+import { toolsFor } from "../tools";
 import {
   FIRST_TOKEN_MS,
   MAX_CALLS,
-  MAX_OUTPUT_TOKENS,
   ModelError,
+  maxOutputTokens,
   historyPairs,
   makeSink,
   type ModelRunner,
@@ -42,7 +42,7 @@ const BLOCKED = new Set<string>([
   FinishReason.RECITATION,
 ]);
 
-const functionDeclarations = toolDefs.map((t) => ({
+const declarationsFor = (fit: boolean) => toolsFor(fit).map((t) => ({
   name: t.name,
   description: t.description,
   parametersJsonSchema: t.schema,
@@ -53,6 +53,7 @@ export function geminiRunner(client: GeminiClientLike): ModelRunner {
   return {
     async run(req, passages, emit, signal) {
       const sink = makeSink(emit, passages, GEMINI_MODEL);
+      const functionDeclarations = declarationsFor(!!req.attachment);
       const contents: Content[] = historyPairs(req).map((m) => ({
         role: m.role === "user" ? "user" : "model",
         parts: [{ text: m.text }],
@@ -80,14 +81,14 @@ export function geminiRunner(client: GeminiClientLike): ModelRunner {
               model: GEMINI_MODEL,
               contents,
               config: {
-                systemInstruction: systemPrompt(passages),
+                systemInstruction: systemPrompt(passages, req.attachment),
                 tools: [{ functionDeclarations }],
                 toolConfig: {
                   functionCallingConfig: {
                     mode: FunctionCallingConfigMode.AUTO,
                   },
                 },
-                maxOutputTokens: MAX_OUTPUT_TOKENS,
+                maxOutputTokens: maxOutputTokens(req),
                 abortSignal: ctl.signal,
               },
             });
