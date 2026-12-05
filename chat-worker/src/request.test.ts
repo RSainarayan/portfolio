@@ -35,4 +35,35 @@ describe("parseRequest", () => {
     const r = parseRequest({ question: "hi", history: [{ question: 1, answer: "a" }, { question: "q", answer: "a" }] });
     expect(r).toEqual({ question: "hi", history: [{ question: "q", answer: "a" }] });
   });
+
+  describe("attachment", () => {
+    const att = { name: "jd.pdf", text: "Senior   engineer\n\n  wanted\t now  " };
+    it("accepts and whitespace-collapses the text", () => {
+      const r = parseRequest({ question: "hi", history: [], attachment: att });
+      expect(r).toEqual({ question: "hi", history: [], attachment: { name: "jd.pdf", text: "Senior engineer wanted now" } });
+    });
+    it("rejects malformed attachments", () => {
+      const bad = (attachment: unknown) => parseRequest({ question: "hi", attachment });
+      expect(bad("x")).toHaveProperty("error");
+      expect(bad(null)).toHaveProperty("error");
+      expect(bad({ name: 1, text: "t" })).toHaveProperty("error");
+      expect(bad({ name: "n".repeat(121), text: "t" })).toHaveProperty("error");
+      expect(bad({ name: "n", text: 5 })).toHaveProperty("error");
+      expect(bad({ name: "n", text: "  \n " })).toHaveProperty("error");
+      expect(bad({ name: "n", text: "t".repeat(12001) })).toHaveProperty("error");
+    });
+    it("accepts the exact limits", () => {
+      const r = parseRequest({ question: "hi", attachment: { name: "n".repeat(120), text: "t".repeat(12000) } });
+      expect(r).not.toHaveProperty("error");
+    });
+    it("trims history to the last 2 turns with an attachment only", () => {
+      const history = Array.from({ length: 6 }, (_, i) => ({ question: `q${i}`, answer: `a${i}` }));
+      const withAtt = parseRequest({ question: "hi", history, attachment: att });
+      if ("error" in withAtt) throw new Error(withAtt.error);
+      expect(withAtt.history.map((h) => h.question)).toEqual(["q4", "q5"]);
+      const without = parseRequest({ question: "hi", history });
+      if ("error" in without) throw new Error(without.error);
+      expect(without.history).toHaveLength(6);
+    });
+  });
 });

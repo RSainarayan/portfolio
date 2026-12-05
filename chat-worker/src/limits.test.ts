@@ -42,6 +42,32 @@ it("memory limiter prunes idle IPs", async () => {
   expect(await l.allow("ip1")).toBe(true);
 });
 
+describe("weighted cost", () => {
+  it("memoryLimiter refuses a cost-3 request that would exceed the window, whole", async () => {
+    const l = memoryLimiter(cfg, () => 0);
+    expect(await l.allow("a", 3)).toBe(true);
+    expect(await l.allow("a", 3)).toBe(true);
+    expect(await l.allow("a", 3)).toBe(true); // 9
+    expect(await l.allow("a", 3)).toBe(false); // would be 12; consumes nothing
+    expect(await l.allow("a")).toBe(true); // 10
+    expect(await l.allow("a")).toBe(false);
+  });
+  it("memoryLimiter weighs per-day and global caps", async () => {
+    const l = memoryLimiter({ ...cfg, perWindow: 1000, globalPerDay: 7 }, () => 0);
+    expect(await l.allow("a", 3)).toBe(true);
+    expect(await l.allow("b", 3)).toBe(true);
+    expect(await l.allow("c", 3)).toBe(false);
+    expect(await l.allow("c")).toBe(true);
+  });
+  it("doLimiter forwards the cost", async () => {
+    const calls: [string, number | undefined][] = [];
+    const stub = { allow: async (ip: string, c?: number) => (calls.push([ip, c]), true) };
+    const l = chooseLimiter({ LIMITER_DO: { idFromName: () => "id", get: () => stub } } as never)!;
+    await l.allow("1.2.3.4", 3);
+    expect(calls).toEqual([["1.2.3.4", 3]]);
+  });
+});
+
 describe("chooseLimiter", () => {
   it("memory only when explicit", () => {
     expect(chooseLimiter({ LIMITER: "memory" } as never)).not.toBeNull();
@@ -110,6 +136,20 @@ describe("checkAndIncrement (Durable Object core)", () => {
     checkAndIncrement(store, "h2", 7 * DAY, DEFAULT_LIMITS);
     expect([...m.keys()].every((k) => k.includes(":7") || k === "g:7" || k.includes(`:${Math.floor(7 * DAY / 600000)}`))).toBe(true);
     expect(m.size).toBe(3);
+  });
+  it("cost 3 on a fresh store sets window, day and global to 3", () => {
+    const { m, store } = mapStore();
+    expect(checkAndIncrement(store, "h", 5 * DAY, DEFAULT_LIMITS, 3)).toBe(true);
+    expect([...m.values()].map((v) => v.count)).toEqual([3, 3, 3]);
+  });
+  it("a cost-3 request at window count 8 is refused whole; cost 1 at 9 is allowed", () => {
+    const { m, store } = mapStore();
+    const t = 5 * DAY;
+    for (let i = 0; i < 8; i++) checkAndIncrement(store, "h", t, DEFAULT_LIMITS);
+    expect(checkAndIncrement(store, "h", t, DEFAULT_LIMITS, 3)).toBe(false);
+    expect([...m.values()].map((v) => v.count)).toEqual([8, 8, 8]);
+    checkAndIncrement(store, "h", t, DEFAULT_LIMITS); // 9
+    expect(checkAndIncrement(store, "h", t, DEFAULT_LIMITS)).toBe(true); // 10
   });
   it("stores no raw IP", async () => {
     const { m, store } = mapStore();

@@ -19,9 +19,10 @@ export async function hashIp(ip: string, day: number): Promise<string> {
 /**
  * Synchronous check-and-increment (atomic inside a Durable Object, which has no
  * await between read and write). Fixed windows: 10-minute window and UTC day.
- * Denied requests consume nothing.
+ * `cost` is the request weight; a request that would exceed any limit is refused whole
+ * and consumes nothing.
  */
-export function checkAndIncrement(store: CounterStore, ipHash: string, now: number, cfg: LimitConfig): boolean {
+export function checkAndIncrement(store: CounterStore, ipHash: string, now: number, cfg: LimitConfig, cost = 1): boolean {
   store.prune(now);
   const day = Math.floor(now / DAY_MS);
   const win = Math.floor(now / cfg.windowMs);
@@ -30,11 +31,11 @@ export function checkAndIncrement(store: CounterStore, ipHash: string, now: numb
   const kWin = `w:${ipHash}:${win}`;
   const kDay = `d:${ipHash}:${day}`;
   const kGlobal = `g:${day}`;
-  if (store.get(kWin) >= cfg.perWindow) return false;
-  if (store.get(kDay) >= cfg.perDay) return false;
-  if (store.get(kGlobal) >= cfg.globalPerDay) return false;
-  store.set(kWin, store.get(kWin) + 1, winEnd);
-  store.set(kDay, store.get(kDay) + 1, dayEnd);
-  store.set(kGlobal, store.get(kGlobal) + 1, dayEnd);
+  if (store.get(kWin) + cost > cfg.perWindow) return false;
+  if (store.get(kDay) + cost > cfg.perDay) return false;
+  if (store.get(kGlobal) + cost > cfg.globalPerDay) return false;
+  store.set(kWin, store.get(kWin) + cost, winEnd);
+  store.set(kDay, store.get(kDay) + cost, dayEnd);
+  store.set(kGlobal, store.get(kGlobal) + cost, dayEnd);
   return true;
 }

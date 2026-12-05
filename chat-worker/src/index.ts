@@ -1,4 +1,4 @@
-import type { ChatEvent, ChatErrorReason, ChatRequest } from "../../src/lib/chatProtocol";
+import { FIT_COST, type ChatEvent, ChatErrorReason, ChatRequest } from "../../src/lib/chatProtocol";
 import { chooseLimiter, type Limiter } from "./limits";
 import type { LimiterDO } from "./limiterDO";
 import { liveAnswer } from "./answer";
@@ -6,7 +6,11 @@ import { parseRequest } from "./request";
 
 export { LimiterDO } from "./limiterDO";
 
-const MAX_BODY = 8192;
+// Body cap. MAX_BODY bounds the decoded JSON text (UTF-16 length); a 12,000-char CJK
+// attachment is ~36 KB of UTF-8, so a byte cap alone would reject valid requests.
+// MAX_BYTES (4 bytes per char) is the hard memory bound on what we read.
+const MAX_BODY = 32768;
+const MAX_BYTES = MAX_BODY * 4;
 
 export interface Env {
   ANTHROPIC_API_KEY: string;
@@ -104,31 +108,39 @@ export function createHandler(deps: HandlerDeps = {}) {
         log(503);
         return errorResponse(503, "disabled", cors); // limiter binding missing: fail closed
       }
-      const ip = request.headers.get("cf-connecting-ip") || "unknown";
-      if (!(await limiter.allow(ip))) {
-        log(429);
-        return errorResponse(429, "limit", cors);
-      }
 
+      // Read and validate the body before charging the limiter, so the cost is known
+      // and invalid/oversized requests consume no quota.
       const declared = Number(request.headers.get("content-length") ?? 0);
-      if (declared > MAX_BODY) {
+      if (declared > MAX_BYTES) {
         log(413);
         return errorResponse(413, "bad_request", cors);
       }
       const raw = new Uint8Array(await request.arrayBuffer());
-      if (raw.byteLength > MAX_BODY) {
+      if (raw.byteLength > MAX_BYTES) {
+        log(413);
+        return errorResponse(413, "bad_request", cors);
+      }
+      const text = new TextDecoder().decode(raw);
+      if (text.length > MAX_BODY) {
         log(413);
         return errorResponse(413, "bad_request", cors);
       }
       let parsed: ReturnType<typeof parseRequest>;
       try {
-        parsed = parseRequest(JSON.parse(new TextDecoder().decode(raw)));
+        parsed = parseRequest(JSON.parse(text));
       } catch {
         parsed = { error: "invalid json" };
       }
       if ("error" in parsed) {
         log(400);
         return errorResponse(400, "bad_request", cors);
+      }
+
+      const ip = request.headers.get("cf-connecting-ip") || "unknown";
+      if (!(await limiter.allow(ip, parsed.attachment ? FIT_COST : 1))) {
+        log(429);
+        return errorResponse(429, "limit", cors);
       }
 
       const abort = new AbortController();

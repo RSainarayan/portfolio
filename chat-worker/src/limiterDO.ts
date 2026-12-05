@@ -25,9 +25,9 @@ export class LimiterDO extends DurableObject {
     };
   }
 
-  async allow(ip: string): Promise<boolean> {
+  async allow(ip: string, cost = 1): Promise<boolean> {
     const now = Date.now();
     const hash = await hashIp(ip, Math.floor(now / 86400000));
-    return checkAndIncrement(this.store, hash, now, DEFAULT_LIMITS); // sync: atomic
+    return checkAndIncrement(this.store, hash, now, DEFAULT_LIMITS, cost); // sync: atomic
   }
 }

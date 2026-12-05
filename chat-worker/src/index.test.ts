@@ -90,7 +90,7 @@ describe("handler", () => {
   });
   it("413 for oversized body", async () => {
     const h = createHandler({ limiter: allow });
-    const r = await h(post({ question: "x", history: [], pad: "z".repeat(9000) }), env());
+    const r = await h(post({ question: "x", history: [], pad: "z".repeat(40000) }), env());
     expect(r.status).toBe(413);
     expect(r.headers.get("access-control-allow-origin")).toBe(ORIGIN);
   });
@@ -142,5 +142,50 @@ describe("handler", () => {
     const logged = spies.flatMap((s) => s.mock.calls).map((c) => JSON.stringify(c)).join("\n");
     expect(logged).not.toContain(secret);
     expect(spies[0].mock.calls.length).toBeGreaterThan(0);
+  });
+
+  describe("attachments", () => {
+    it("accepts a 12,000-char CJK attachment with 2 max-length history turns (multi-byte, over 32768 bytes)", async () => {
+      const history = [1, 2].map(() => ({ question: "問".repeat(200), answer: "答".repeat(1200) }));
+      const body = { question: "fit?", history, attachment: { name: "jd.txt", text: "漢".repeat(12000) } };
+      expect(new TextEncoder().encode(JSON.stringify(body)).byteLength).toBeGreaterThan(32768);
+      const h = createHandler({ limiter: allow });
+      expect((await h(post(body), env())).status).toBe(200);
+    });
+    it("413 for a 40,000-byte body", async () => {
+      const h = createHandler({ limiter: allow });
+      const r = await h(post({ question: "x", pad: "z".repeat(39900) }), env());
+      expect(r.status).toBe(413);
+    });
+    it("413 for a body far beyond the byte hard cap, by content-length", async () => {
+      const h = createHandler({ limiter: allow });
+      const r = await h(post({ question: "x" }, { "content-length": "999999" }), env());
+      expect(r.status).toBe(413);
+    });
+    it("invalid and oversized bodies consume no quota", async () => {
+      const spy = vi.fn(async () => true);
+      const h = createHandler({ limiter: { allow: spy } });
+      const bad = new Request("https://w.example/chat", { method: "POST", headers: { origin: ORIGIN }, body: "{nope" });
+      expect((await h(bad, env())).status).toBe(400);
+      expect((await h(post({ question: "" }), env())).status).toBe(400);
+      expect((await h(post({ question: "x", pad: "z".repeat(40000) }), env())).status).toBe(413);
+      expect(spy).not.toHaveBeenCalled();
+    });
+    it("charges 3 with an attachment and 1 without", async () => {
+      const spy = vi.fn(async (_ip: string, _cost?: number) => true);
+      const h = createHandler({ limiter: { allow: spy } });
+      await h(post({ question: "x", attachment: { name: "jd", text: "role" } }), env());
+      await h(post({ question: "x" }), env());
+      expect(spy.mock.calls).toEqual([["9.9.9.9", 3], ["9.9.9.9", 1]]);
+    });
+    it("never logs attachment name or text", async () => {
+      const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+      const h = createHandler({ limiter: allow });
+      await (await h(post({ question: "x", attachment: { name: "secret-name.pdf", text: "UNIQUE-JD-MARKER" } }), env())).text();
+      const logged = spies.flatMap((s) => s.mock.calls).map((c) => JSON.stringify(c)).join("\n");
+      expect(logged).not.toContain("UNIQUE-JD-MARKER");
+      expect(logged).not.toContain("secret-name.pdf");
+      expect(spies[0].mock.calls.length).toBeGreaterThan(0);
+    });
   });
 });

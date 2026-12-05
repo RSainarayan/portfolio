@@ -1,8 +1,12 @@
 import {
+  FIT_HISTORY,
+  MAX_ATTACHMENT,
+  MAX_ATTACHMENT_NAME,
   MAX_HISTORY,
   MAX_HISTORY_A,
   MAX_HISTORY_Q,
   MAX_QUESTION,
+  type ChatAttachment,
   type ChatRequest,
 } from "../../src/lib/chatProtocol";
 
@@ -21,6 +25,19 @@ export function parseRequest(body: unknown): ChatRequest | { error: string } {
     if (!Array.isArray(b.history)) return { error: "history must be an array" };
     rawHistory = b.history;
   }
+  let attachment: ChatAttachment | undefined;
+  if (b.attachment !== undefined) {
+    if (typeof b.attachment !== "object" || b.attachment === null || Array.isArray(b.attachment)) {
+      return { error: "attachment must be an object" };
+    }
+    const a = b.attachment as Record<string, unknown>;
+    if (typeof a.name !== "string" || a.name.length > MAX_ATTACHMENT_NAME) return { error: "attachment name invalid" };
+    if (typeof a.text !== "string") return { error: "attachment text must be a string" };
+    const text = a.text.replace(/\s+/g, " ").trim();
+    if (!text) return { error: "attachment text is empty" };
+    if (text.length > MAX_ATTACHMENT) return { error: "attachment text too long" };
+    attachment = { name: a.name, text };
+  }
   const history = rawHistory
     .filter(
       (h): h is { question: string; answer: string } =>
@@ -29,7 +46,7 @@ export function parseRequest(body: unknown): ChatRequest | { error: string } {
         typeof (h as Record<string, unknown>).question === "string" &&
         typeof (h as Record<string, unknown>).answer === "string",
     )
-    .slice(-MAX_HISTORY)
+    .slice(-(attachment ? FIT_HISTORY : MAX_HISTORY))
     .map((h) => ({ question: h.question.slice(0, MAX_HISTORY_Q), answer: h.answer.slice(0, MAX_HISTORY_A) }));
-  return { question, history };
+  return attachment ? { question, history, attachment } : { question, history };
 }

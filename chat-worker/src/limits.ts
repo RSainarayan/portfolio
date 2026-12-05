@@ -2,7 +2,8 @@ import type { Env } from "./index";
 import type { LimiterDO } from "./limiterDO";
 
 export interface Limiter {
-  allow(ip: string): Promise<boolean>;
+  /** `cost` is the request weight (default 1); a request that would exceed any limit is refused whole. */
+  allow(ip: string, cost?: number): Promise<boolean>;
 }
 
 export interface LimitConfig {
@@ -24,7 +25,7 @@ export function memoryLimiter(cfg: LimitConfig = DEFAULT_LIMITS, now: () => numb
   const prune = (arr: number[], span: number, t: number) => arr.filter((x) => t - x < span);
 
   return {
-    async allow(ip) {
+    async allow(ip, cost = 1) {
       const t = now();
       if (t - lastSweep > cfg.windowMs) {
         lastSweep = t;
@@ -44,10 +45,14 @@ export function memoryLimiter(cfg: LimitConfig = DEFAULT_LIMITS, now: () => numb
       global = prune(global, DAY_MS, t);
       recent.set(ip, r);
       daily.set(ip, d);
-      if (r.length >= cfg.perWindow || d.length >= cfg.perDay || global.length >= cfg.globalPerDay) return false;
-      r.push(t);
-      d.push(t);
-      global.push(t);
+      if (r.length + cost > cfg.perWindow || d.length + cost > cfg.perDay || global.length + cost > cfg.globalPerDay) {
+        return false;
+      }
+      for (let i = 0; i < cost; i++) {
+        r.push(t);
+        d.push(t);
+        global.push(t);
+      }
       return true;
     },
   };
@@ -57,8 +62,8 @@ export function memoryLimiter(cfg: LimitConfig = DEFAULT_LIMITS, now: () => numb
 export function doLimiter(ns: DurableObjectNamespace<LimiterDO>): Limiter {
   const stub = ns.get(ns.idFromName("global"));
   return {
-    async allow(ip) {
-      return stub.allow(ip);
+    async allow(ip, cost = 1) {
+      return stub.allow(ip, cost);
     },
   };
 }
