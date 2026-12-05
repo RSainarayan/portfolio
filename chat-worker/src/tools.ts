@@ -54,7 +54,6 @@ const reportFit: ToolDef = {
   schema: obj({
     items: {
       type: "array",
-      maxItems: MAX_FIT_ITEMS,
       items: obj({
         requirement: { type: "string" },
         status: { type: "string", enum: ["matched", "partial", "none"] },
@@ -84,7 +83,8 @@ function cleanFitItems(raw: unknown[], retrievedIds: Set<string>): FitItem[] {
       ? uniq(it.evidence.filter((x): x is string => typeof x === "string" && retrievedIds.has(x)))
       : [];
     const status: FitStatus = evidence.length ? (it.status as FitStatus) : "none";
-    out.push({ requirement, status, evidence });
+    // A "none" item carries no evidence, whatever the model sent.
+    out.push({ requirement, status, evidence: status === "none" ? [] : evidence });
   }
   return out;
 }

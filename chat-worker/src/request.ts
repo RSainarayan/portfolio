@@ -12,6 +12,9 @@ import {
 
 export type { ChatRequest };
 
+/** Names go into the prompt: one line, no control characters. */
+export const cleanName = (s: string): string => s.replace(/\s+/g, " ").replace(/\p{Cc}/gu, "").trim();
+
 export function parseRequest(body: unknown): ChatRequest | { error: string } {
   if (typeof body !== "object" || body === null) return { error: "body must be an object" };
   const b = body as Record<string, unknown>;
@@ -36,7 +39,7 @@ export function parseRequest(body: unknown): ChatRequest | { error: string } {
     const text = a.text.replace(/\s+/g, " ").trim();
     if (!text) return { error: "attachment text is empty" };
     if (text.length > MAX_ATTACHMENT) return { error: "attachment text too long" };
-    attachment = { name: a.name, text };
+    attachment = { name: cleanName(a.name), text };
   }
   const history = rawHistory
     .filter(

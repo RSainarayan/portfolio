@@ -555,16 +555,18 @@ describe("fit mode", () => {
     const { events, emit } = collect();
     const sink = makeSink(emit, passages, "m");
     sink.tool("report_fit", { items: [{ requirement: "A", status: "matched", evidence: ["core", "nope"] }] });
-    sink.tool("report_fit", { items: [{ requirement: "B", status: "partial", evidence: ["fact-about-1"] }] });
+    sink.tool("report_fit", { items: [{ requirement: "B", status: "partial", evidence: ["core"] }] });
+    sink.tool("report_fit", { items: [{ requirement: "C", status: "none", evidence: ["fact-about-1"] }] });
     sink.tool("report_fit", { items: "bad" });
     sink.finish();
     const fits = events.filter((e) => e.type === "fit");
     expect(fits).toEqual([
       { type: "fit", items: [{ requirement: "A", status: "matched", evidence: ["core"] }] },
-      { type: "fit", items: [{ requirement: "B", status: "partial", evidence: ["fact-about-1"] }] },
+      { type: "fit", items: [{ requirement: "B", status: "partial", evidence: ["core"] }] },
+      { type: "fit", items: [{ requirement: "C", status: "none", evidence: [] }] },
     ]);
     expect(events).toContainEqual({ type: "tool", name: "report_fit", input: { items: "bad" }, ok: false });
-    expect((events.at(-1) as Extract<ChatEvent, { type: "trace" }>).cited.sort()).toEqual(["core", "fact-about-1"]);
+    expect((events.at(-1) as Extract<ChatEvent, { type: "trace" }>).cited).toEqual(["core"]);
   });
   it("claude: 1200 tokens + report_fit with an attachment; 800 and none without; text-only is fine", async () => {
     const c = client(textStream(["ok"]), textStream(["ok"]));

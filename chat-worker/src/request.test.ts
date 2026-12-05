@@ -42,6 +42,10 @@ describe("parseRequest", () => {
       const r = parseRequest({ question: "hi", history: [], attachment: att });
       expect(r).toEqual({ question: "hi", history: [], attachment: { name: "jd.pdf", text: "Senior engineer wanted now" } });
     });
+    it("normalises the attachment name to one clean line", () => {
+      const r = parseRequest({ question: "hi", attachment: { name: "a\n\nb\u0000\tc.pdf", text: "text" } }) as { attachment: { name: string } };
+      expect(r.attachment.name).toBe("a b c.pdf");
+    });
     it("rejects malformed attachments", () => {
       const bad = (attachment: unknown) => parseRequest({ question: "hi", attachment });
       expect(bad("x")).toHaveProperty("error");
