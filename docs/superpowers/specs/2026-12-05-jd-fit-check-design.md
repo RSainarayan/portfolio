@@ -55,7 +55,7 @@ A recruiter on the portfolio attaches a job description (or pastes it) and asks 
 ### Wire protocol (`src/lib/chatProtocol.ts`)
 
 - `ChatRequest` gains optional `attachment?: { name: string; text: string }`. `name` ≤ 120 chars; `text` ≤ `MAX_ATTACHMENT`.
-- Worker `MAX_BODY` rises from 8,192 to 16,384 bytes (attachments are ~12 KB of text worst case plus the question and history).
+- Worker `MAX_BODY` rises from 8,192 to 32,768 decoded characters, plus a hard `MAX_BYTES` cap of 131,072 bytes (Ruling F2: a 12,000-character attachment can expand under JSON escaping, so the limit is on decoded characters, with a byte cap as backstop).
 - History stays question/answer text only; the attachment text is not resent on follow-up turns. A follow-up about the same JD needs the attachment again (the chip stays attached until removed, so the client resends it).
 - A new event `{ type: "fit"; items: { requirement: string; status: "matched" | "partial" | "none"; evidence: string[] }[] }` carries the structured report to the UI.
 

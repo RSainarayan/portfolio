@@ -62,10 +62,10 @@ describe("ChatHero attachments", () => {
     const user = userEvent.setup();
     render(<ChatHero />);
     await attach(user);
-    expect(await screen.findByText(/jd\.pdf/)).toBeInTheDocument();
+    expect(await screen.findByText("jd.pdf")).toBeInTheDocument();
     expect(screen.getByText(/2 KB/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove attachment" }));
-    expect(screen.queryByText(/jd\.pdf/)).toBeNull();
+    expect(screen.queryByText("jd.pdf")).toBeNull();
   });
 
   it("creates a chip from pasted text", async () => {
@@ -75,7 +75,7 @@ describe("ChatHero attachments", () => {
     await user.type(screen.getByLabelText("Job description text"), "We need a dev");
     await user.click(screen.getByRole("button", { name: "Use this text" }));
     expect(pasted).toHaveBeenCalledWith("We need a dev");
-    expect(await screen.findByText(/Pasted job description/)).toBeInTheDocument();
+    expect(await screen.findByText("Pasted job description")).toBeInTheDocument();
     expect(screen.queryByLabelText("Job description text")).toBeNull();
   });
 
@@ -92,7 +92,7 @@ describe("ChatHero attachments", () => {
     const user = userEvent.setup();
     render(<ChatHero />);
     await attach(user);
-    await screen.findByText(/jd\.pdf/);
+    await screen.findByText("jd.pdf");
     await user.click(screen.getByRole("button", { name: "Send question" }));
     expect(stream).toHaveBeenCalledTimes(1);
     expect(stream.mock.calls[0][1]).toMatchObject({
@@ -138,10 +138,10 @@ describe("ChatHero attachments", () => {
     const user = userEvent.setup();
     render(<ChatHero />);
     await attach(user);
-    await screen.findByText(/jd\.pdf/);
+    await screen.findByText("jd.pdf");
     await user.click(screen.getByRole("button", { name: "Send question" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Send question" })).toBeEnabled());
-    expect(screen.getByText(/jd\.pdf/)).toBeInTheDocument();
+    expect(screen.getByText("jd.pdf")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Ask a question"), "and the stack?{Enter}");
     expect(stream.mock.calls[1][1].attachment).toEqual({ name: "jd.pdf", text: "Role text" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Send question" })).toBeEnabled());
@@ -155,10 +155,55 @@ describe("ChatHero attachments", () => {
     const user = userEvent.setup();
     render(<ChatHero />);
     await attach(user, file("a.pdf"));
-    await screen.findByText(/a\.pdf/);
+    await screen.findByText("a.pdf");
     await attach(user, file("b.txt"));
-    await screen.findByText(/b\.txt/);
-    expect(screen.queryByText(/a\.pdf/)).toBeNull();
+    await screen.findByText("b.txt");
+    expect(screen.queryByText("a.pdf")).toBeNull();
     expect(screen.getAllByRole("button", { name: "Remove attachment" })).toHaveLength(1);
+  });
+
+  it("sends only the last 2 history turns when an attachment is attached", async () => {
+    stream.mockImplementation(async (_u, _r, onEvent) => {
+      onEvent({ type: "text", delta: "answer" });
+      return "ok";
+    });
+    extract.mockResolvedValue(okResult("jd.pdf", "Role text"));
+    const user = userEvent.setup();
+    render(<ChatHero />);
+    for (const q of ["one", "two", "three", "four"]) {
+      await user.type(screen.getByLabelText("Ask a question"), `${q}{Enter}`);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Send question" })).toBeEnabled());
+    }
+    expect(stream.mock.calls[3][1].history).toHaveLength(3);
+    await attach(user);
+    await screen.findByText("jd.pdf");
+    await user.type(screen.getByLabelText("Ask a question"), "fit?{Enter}");
+    const req = stream.mock.calls[4][1];
+    expect(req.history.map((h) => h.question)).toEqual(["three", "four"]);
+  });
+
+  it("moves focus to the question input after use, cancel and remove, and announces an attach", async () => {
+    const user = userEvent.setup();
+    render(<ChatHero />);
+    const box = screen.getByLabelText("Ask a question");
+    await user.click(screen.getByRole("button", { name: "Paste a job description" }));
+    await user.type(screen.getByLabelText("Job description text"), "We need a dev");
+    await user.click(screen.getByRole("button", { name: "Use this text" }));
+    expect(box).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Attached Pasted job description");
+    await user.click(screen.getByRole("button", { name: "Paste a job description" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(box).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Remove attachment" }));
+    expect(box).toHaveFocus();
+    expect(screen.getByRole("status")).not.toHaveTextContent("Attached");
+  });
+
+  it("announces a file attach", async () => {
+    extract.mockResolvedValue(okResult("jd.pdf"));
+    const user = userEvent.setup();
+    render(<ChatHero />);
+    await attach(user);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Attached jd.pdf"));
   });
 });

@@ -110,7 +110,7 @@ test("attaching a text PDF shows a chip, loads the pdf.js worker under the base 
   );
   await page.goto("./", { waitUntil: "networkidle" });
   await attach(page, "text.pdf");
-  await expect(page.getByText(/text\.pdf/)).toBeVisible();
+  await expect(page.getByText("text.pdf", { exact: true })).toBeVisible();
   const res = await worker;
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toMatch(/javascript/);
@@ -127,7 +127,7 @@ test("attaching a text PDF shows a chip, loads the pdf.js worker under the base 
 
   // The file stays attached after clearing the chat.
   await page.getByRole("button", { name: "Clear chat" }).click();
-  await expect(page.getByText(/text\.pdf/)).toBeVisible();
+  await expect(page.getByText("text.pdf", { exact: true })).toBeVisible();
 });
 
 test("an image-only PDF is refused with the paste hint", async ({ page }) => {
@@ -142,7 +142,7 @@ test("a failed fit request shows the fit fallback copy", async ({ page }) => {
   await page.route(CHAT, (route) => route.abort());
   await page.goto("./", { waitUntil: "networkidle" });
   await attach(page, "role.txt");
-  await expect(page.getByText(/role\.txt/)).toBeVisible();
+  await expect(page.getByText("role.txt", { exact: true })).toBeVisible();
   await page.getByLabel("Ask a question").press("Enter");
   const log = page.getByRole("log");
   await expect(log.getByText(FIT_FALLBACK)).toBeVisible();
@@ -165,7 +165,7 @@ for (const scheme of ["dark", "light"] as const) {
     );
     await page.goto("./", { waitUntil: "networkidle" });
     await attach(page, "role.txt");
-    await expect(page.getByText(/role\.txt/)).toBeVisible();
+    await expect(page.getByText("role.txt", { exact: true })).toBeVisible();
     const chip = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(chip.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) }))).toEqual([]);
     await page.getByLabel("Ask a question").press("Enter");

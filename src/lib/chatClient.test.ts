@@ -170,5 +170,16 @@ describe("streamAnswer", () => {
       await vi.advanceTimersByTimeAsync(20_000);
       await expect(p).resolves.toBe("partial");
     });
+
+    it("returns partial when a fit list arrived and the stream then errored, with no text", async () => {
+      const body = [
+        { type: "fit", items: [{ requirement: "R", status: "none", evidence: [] }] },
+        { type: "error", reason: "upstream" },
+      ]
+        .map((e) => JSON.stringify(e) + "\n")
+        .join("");
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status: 200 })));
+      await expect(streamAnswer("https://w.test", req, () => {}, new AbortController().signal)).resolves.toBe("partial");
+    });
   });
 });

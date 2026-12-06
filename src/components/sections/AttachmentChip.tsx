@@ -14,18 +14,21 @@ interface Chip {
 }
 
 /** One attachment at a time, held in memory only. A stale extraction never overwrites a newer choice. */
-export function useAttachment() {
+export function useAttachment(onDone?: () => void) {
   const [chip, setChip] = useState<Chip | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [attached, setAttached] = useState("");
   const ticket = useRef(0);
 
   const settle = (r: ExtractResult, size?: number) => {
     if (r.ok) {
       setChip({ name: r.name, size, attachment: { name: r.name, text: r.text } });
+      setAttached(`Attached ${r.name}`);
       setMessage(r.truncated ? TRUNCATED_NOTE : "");
     } else {
       setChip(null);
+      setAttached("");
       setMessage(extractMessage(r.reason));
     }
   };
@@ -35,9 +38,11 @@ export function useAttachment() {
     chip,
     busy,
     message,
+    attached,
     async attachFile(file: File) {
       const mine = ++ticket.current;
       setChip(null);
+      setAttached("");
       setMessage("");
       setBusy(true);
       const r = await extractText(file);
@@ -49,12 +54,18 @@ export function useAttachment() {
       ticket.current++;
       setBusy(false);
       settle(fromPasted(text));
+      onDone?.();
     },
     remove() {
       ticket.current++;
       setBusy(false);
       setChip(null);
+      setAttached("");
       setMessage("");
+      onDone?.();
+    },
+    cancelPaste() {
+      onDone?.();
     },
   };
 }
@@ -70,7 +81,7 @@ export function AttachmentControls({ state }: { state: ReturnType<typeof useAtta
   const fileInput = useRef<HTMLInputElement>(null);
   const [pasting, setPasting] = useState(false);
   const [draft, setDraft] = useState("");
-  const { chip, busy, message } = state;
+  const { chip, busy, message, attached } = state;
 
   return (
     <div className="mt-3 space-y-2">
@@ -130,6 +141,7 @@ export function AttachmentControls({ state }: { state: ReturnType<typeof useAtta
               onClick={() => {
                 setPasting(false);
                 setDraft("");
+                state.cancelPaste();
               }}
             >
               Cancel
@@ -150,7 +162,14 @@ export function AttachmentControls({ state }: { state: ReturnType<typeof useAtta
         </div>
       ) : null}
       <div role="status" aria-live="polite" className="min-h-5 text-center text-xs text-ink-muted">
-        {busy ? "Reading the file…" : message}
+        {busy ? (
+          "Reading the file…"
+        ) : (
+          <>
+            {attached ? <span className="sr-only">{attached}</span> : null}
+            {message ? <span>{message}</span> : null}
+          </>
+        )}
       </div>
     </div>
   );

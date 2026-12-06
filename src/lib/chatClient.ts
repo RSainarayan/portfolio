@@ -11,7 +11,7 @@ export type StreamResult = "ok" | "fallback" | "partial" | "aborted";
 
 /**
  * POSTs the question and feeds NDJSON events to `onEvent`.
- * "ok": the worker sent `done` without an error. "partial": some text arrived but the
+ * "ok": the worker sent `done` without an error. "partial": some text (or a fit checklist) arrived but the
  * stream ended early, errored or timed out. "fallback": nothing usable arrived.
  * "aborted": the caller cancelled (not a failure; show what arrived, no note).
  */
@@ -52,7 +52,7 @@ export async function streamAnswer(
       return true;
     }
     arm(IDLE_MS);
-    if (e.type === "text" && e.delta) gotText = true;
+    if ((e.type === "text" && e.delta) || e.type === "fit") gotText = true; // a fit checklist is usable content
     if (e.type === "error") failed = true;
     if (e.type === "done") done = true;
     onEvent(e);

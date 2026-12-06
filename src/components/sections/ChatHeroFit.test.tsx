@@ -31,7 +31,7 @@ async function paste(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Paste a job description" }));
   await user.type(screen.getByLabelText("Job description text"), "We need a dev");
   await user.click(screen.getByRole("button", { name: "Use this text" }));
-  await screen.findByText(/Pasted job description/);
+  await screen.findByText("Pasted job description");
 }
 
 describe("ChatHero fit check", () => {
@@ -89,5 +89,19 @@ describe("ChatHero fit check", () => {
         "AI answers (Claude Haiku, or Gemini as backup) from my CV only. Questions and attached files' text are sent to Anthropic or Google to answer; this site stores nothing.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the checklist with the cut-short note when a fit arrived and the stream then errored", async () => {
+    fetchMock.mockResolvedValue(
+      ok([{ type: "fit", items: [item("Kept req", "matched", ["fact-skills-1"])] }, { type: "error", reason: "upstream" }]),
+    );
+    const user = userEvent.setup();
+    render(<ChatHero />);
+    await paste(user);
+    await user.type(screen.getByLabelText("Ask a question"), "{Enter}");
+    const log = screen.getByRole("log");
+    expect(await within(log).findByText("Kept req")).toBeInTheDocument();
+    expect(within(log).getByText("(answer cut short)")).toBeInTheDocument();
+    expect(within(log).queryByText(FIT_FALLBACK)).toBeNull();
   });
 });

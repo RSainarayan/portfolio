@@ -141,7 +141,7 @@ describe("toolsFor", () => {
     expect(it.required).toEqual(["requirement", "status", "evidence"]);
     expect(it.properties.status.enum).toEqual(["matched", "partial", "none"]);
     expect(it.properties.evidence.type).toBe("array");
-    expect(it.properties.evidence.items.enum).toContain("core");
+    expect(it.properties.evidence.items).toEqual({ type: "string" }); // no enum: unverified against the live strict schema
   });
 });
 

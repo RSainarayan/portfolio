@@ -112,7 +112,11 @@ Actions are pinned by major tag like `deploy.yml` (no SHAs). Nothing was run or 
     or Gemini as backup) from my CV only. Questions and attached files' text are sent to Anthropic or Google to
     answer; this site stores nothing."). Demo step: attach a sample job description (a PDF with a text layer, a
     Word file or pasted text), send with an empty question, and check the checklist and "Facts the model cited".
+    Also approve the rest of the new visible copy: "Reading the file…", "Paste a job description", "Use this text",
+    "Cancel", "Attach a job description", "Remove attachment", "Evidence:", "partly matched", "Fit against the job
+    description", and the screen-reader announcement "Attached <name>".
     Note: "Clear chat" keeps the attached file; remove it with the chip's X. Run the five `fit-*` live evals too.
+    Before merge, run a live fit-mode smoke test at the demo: one real fit request on Claude and one on Gemini.
 11. Only then set the repository variable `CHAT_URL` (Settings, Secrets and variables, Actions, Variables) to the
     worker URL including `/chat` (`https://<name>.<subdomain>.workers.dev/chat`) and push to `main`. Unset or empty `CHAT_URL` keeps the site scripted.
 

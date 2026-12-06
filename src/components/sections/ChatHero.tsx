@@ -12,6 +12,7 @@ import { AttachmentControls, DEFAULT_FIT_QUESTION, useAttachment } from "@/compo
 import { streamAnswer } from "@/lib/chatClient";
 import { openSection, repoFor, showProject } from "@/lib/chatTools";
 import {
+  FIT_HISTORY,
   MAX_HISTORY,
   MAX_HISTORY_A,
   MAX_HISTORY_Q,
@@ -96,7 +97,7 @@ export function ChatHero() {
   logRef.current = log;
   const abort = useRef<AbortController | null>(null);
   const aiMode = !!process.env.NEXT_PUBLIC_CHAT_URL;
-  const att = useAttachment();
+  const att = useAttachment(() => input.current?.focus());
   const lastId = log[log.length - 1]?.id;
   const streaming = log.some((x) => x.ai?.status === "streaming");
 
@@ -155,7 +156,7 @@ export function ChatHero() {
     const attachment = att.attachment;
     const history: ChatTurn[] = logRef.current
       .filter((x) => x.ai?.text)
-      .slice(-MAX_HISTORY)
+      .slice(-(attachment ? FIT_HISTORY : MAX_HISTORY))
       .map((x) => ({
         question: x.question.slice(0, MAX_HISTORY_Q),
         answer: x.ai!.text.slice(0, MAX_HISTORY_A),

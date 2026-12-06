@@ -57,7 +57,7 @@ const reportFit: ToolDef = {
       items: obj({
         requirement: { type: "string" },
         status: { type: "string", enum: ["matched", "partial", "none"] },
-        evidence: { type: "array", items: { type: "string", enum: passageIds } },
+        evidence: { type: "array", items: { type: "string" } }, // ids are checked in validateTool, not by the schema
       }),
     },
   }),
