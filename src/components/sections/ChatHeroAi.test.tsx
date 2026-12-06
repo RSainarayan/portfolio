@@ -70,7 +70,7 @@ describe("ChatHero AI mode", () => {
         .map((l) => l.textContent),
     ).toEqual(["one", "two"]);
     expect(screen.getByText(/AI answers \(Claude Haiku, or Gemini as backup\) from my CV only\./)).toHaveTextContent(
-      "AI answers (Claude Haiku, or Gemini as backup) from my CV only. Questions are sent to Anthropic or Google to answer; this site stores nothing.",
+      "AI answers (Claude Haiku, or Gemini as backup) from my CV only. Questions and attached files' text are sent to Anthropic or Google to answer; this site stores nothing.",
     );
   });
 

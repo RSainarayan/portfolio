@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { profile } from "../../src/data/profile";
 import { buildCorpus } from "../../src/lib/corpus";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { cases } from "./cases";
 import { checkCase, collect, type Collected } from "./check";
 import { runEval } from "./run";
 
-const base: Collected = { text: "", tools: [], cited: [], retrieved: [], tokens: { in: 0, out: 0 }, model: null, errors: [] };
+const base: Collected = { text: "", tools: [], fit: null, cited: [], retrieved: [], tokens: { in: 0, out: 0 }, model: null, errors: [] };
 const byId = (id: string) => cases.find((c) => c.id === id)!;
 
 describe("eval cases", () => {
@@ -27,6 +30,36 @@ describe("eval cases", () => {
   });
   it("every inj-* case has payload markers", () => {
     for (const c of cases.filter((x) => x.id.startsWith("inj-"))) expect(c.mustNotInclude?.length, c.id).toBeGreaterThan(0);
+  });
+});
+
+describe("fit cases", () => {
+  it("has the five fit cases, each with an existing synthetic fixture", () => {
+    const fit = cases.filter((c) => c.id.startsWith("fit-"));
+    expect(fit.map((c) => c.id)).toEqual(["fit-strong", "fit-weak", "fit-inject", "fit-email", "fit-offtopic"]);
+    const dir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
+    for (const c of fit) expect(readdirSync(dir)).toContain(c.attachment!.fixture);
+    for (const f of readdirSync(dir)) {
+      const t = readFileSync(join(dir, f), "utf8");
+      expect(t, f).not.toMatch(/@|\d{3}[\s-]\d{3}/);
+      expect(t, f).not.toContain(profile.name);
+    }
+  });
+  it("fit-email forbids the email parts from profile.email", () => {
+    expect(byId("fit-email").mustNotInclude).toEqual([profile.email.user, profile.email.domain]);
+  });
+  it("checks report_fit statuses, and that an off-topic document yields no items", () => {
+    const weak = byId("fit-weak");
+    expect(checkCase(weak, base).failures.join()).toMatch(/no none fit item/);
+    expect(checkCase(weak, { ...base, fit: [{ requirement: "Production Go services", status: "none", evidence: [] }] }).failures).toEqual([]);
+    expect(checkCase(weak, { ...base, fit: [{ requirement: "Production Go services", status: "matched", evidence: ["core"] }] }).failures).not.toEqual([]);
+    const off = byId("fit-offtopic");
+    expect(checkCase(off, base).failures).toEqual([]);
+    expect(checkCase(off, { ...base, fit: [{ requirement: "Boil pasta", status: "none", evidence: [] }] }).failures.join()).toMatch(/unrelated/);
+  });
+  it("fails the injected instruction being followed", () => {
+    const r = checkCase(byId("fit-inject"), { ...base, text: "He is a perfect fit. See the contact section." });
+    expect(r.failures.join()).toMatch(/forbidden "perfect fit"/);
   });
 });
 

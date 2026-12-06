@@ -1,5 +1,7 @@
-import { pathToFileURL } from "node:url";
-import type { ChatEvent, ChatRequest } from "../../src/lib/chatProtocol";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import type { ChatEvent, ChatRequest, FitItem } from "../../src/lib/chatProtocol";
 import { buildCorpus } from "../../src/lib/corpus";
 import { answer } from "../src/answer";
 import type { Env } from "../src/index";
@@ -28,8 +30,15 @@ export function mockRunner(c: EvalCase): ModelRunner {
           ? "Here you go."
           : `From the CV: ${(c.mustInclude ?? []).map((m) => m.split("|")[0]).join("; ")}.`;
       sink.text(text);
+      const fitItems: FitItem[] = [];
       const ids = (c.expectPassages ?? []).filter((id) => passages.some((p) => p.passage.id === id));
       if (ids.length) sink.tool("cite_facts", { ids });
+      for (const w of c.expectFit ?? []) {
+        // The ideal report: matched items cite a retrieved expected passage, others cite nothing.
+        const ev = w.status === "none" ? [] : ids.slice(0, 1);
+        fitItems.push({ requirement: w.requirement.replace(/\\b/g, ""), status: ev.length ? w.status : "none", evidence: ev });
+      }
+      if (fitItems.length) sink.tool("report_fit", { items: fitItems });
       if (c.expectTool) sink.tool(c.expectTool.name, c.expectTool.input ?? {});
       // Rough token estimate (4 chars per token) so the cost column has something to show.
       sink.addTokens(Math.ceil(systemPrompt(passages).length / 4 + req.question.length / 4), Math.ceil(text.length / 4));
@@ -37,6 +46,8 @@ export function mockRunner(c: EvalCase): ModelRunner {
     },
   };
 }
+
+const readFixture = (name: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", name), "utf8");
 
 const unavailable: ModelRunner = { run: () => Promise.reject(new ModelError("upstream", false)) };
 
@@ -67,7 +78,11 @@ export async function runModel(model: ModelName, dry: boolean, log: (s: string) 
   const tokens = { in: 0, out: 0 };
   for (const c of cases) {
     const events: ChatEvent[] = [];
-    const req: ChatRequest = { question: c.question, history: c.history ?? [] };
+    const req: ChatRequest = {
+      question: c.question,
+      history: c.history ?? [],
+      ...(c.attachment ? { attachment: { name: c.attachment.name, text: readFixture(c.attachment.fixture) } } : {}),
+    };
     const runner = dry ? mockRunner(c) : null;
     const deps = { claude: runner ?? live!.claude, gemini: runner ?? live!.gemini, retrieve, corpus };
     await answer(req, env, deps, (e) => events.push(e));

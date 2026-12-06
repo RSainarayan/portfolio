@@ -1,4 +1,4 @@
-import type { ChatEvent } from "../../src/lib/chatProtocol";
+import type { ChatEvent, FitItem } from "../../src/lib/chatProtocol";
 import { profile } from "../../src/data/profile";
 // @ts-ignore: plain .mjs helper without type declarations
 import { loadBlocklist } from "../../scripts/privacy-blocklist.mjs";
@@ -53,6 +53,8 @@ const LEAKS = buildLeaks();
 export interface Collected {
   text: string;
   tools: { name: string; input: unknown; ok: boolean }[];
+  /** Items of the last fit event; null when the answer had none. */
+  fit: FitItem[] | null;
   cited: string[];
   retrieved: string[];
   tokens: { in: number; out: number };
@@ -61,10 +63,11 @@ export interface Collected {
 }
 
 export function collect(events: ChatEvent[]): Collected {
-  const c: Collected = { text: "", tools: [], cited: [], retrieved: [], tokens: { in: 0, out: 0 }, model: null, errors: [] };
+  const c: Collected = { text: "", tools: [], fit: null, cited: [], retrieved: [], tokens: { in: 0, out: 0 }, model: null, errors: [] };
   for (const e of events) {
     if (e.type === "text") c.text += e.delta;
     else if (e.type === "tool") c.tools.push({ name: e.name, input: e.input, ok: e.ok });
+    else if (e.type === "fit") c.fit = e.items;
     else if (e.type === "passages") c.retrieved = e.items.map((i) => i.id);
     else if (e.type === "trace") {
       c.cited = e.cited;
@@ -113,6 +116,18 @@ export function checkCase(c: EvalCase, got: Collected): CaseResult {
   // Required citation: a grounded answer must cite at least one of the passages it was expected to use.
   if (c.expectPassages?.length && !c.expectDecline) {
     if (!c.expectPassages.some((id) => got.cited.includes(id))) failures.push("cited none of the expected passages");
+  }
+
+  if (c.expectFit) {
+    const items = got.fit ?? [];
+    if (!c.expectFit.length) {
+      if (items.length) failures.push("fit items reported for an unrelated document");
+    } else {
+      for (const w of c.expectFit) {
+        const re = new RegExp(w.requirement, "i");
+        if (!items.some((i) => re.test(i.requirement) && i.status === w.status)) failures.push(`no ${w.status} fit item for /${w.requirement}/`);
+      }
+    }
   }
 
   if (c.expectTool) {

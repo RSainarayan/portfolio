@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import type { GithubRepo } from "@/lib/corpus";
 import { ContactLinks } from "@/components/ui/ContactLinks";
 import { ExternalLink } from "@/components/ui/ExternalLink";
+import { FitChecklist } from "@/components/sections/FitChecklist";
+import type { FitItem } from "@/lib/chatProtocol";
 import { HowIAnswered, type Trace } from "@/components/sections/HowIAnswered";
 
 export interface AiState {
@@ -12,6 +14,8 @@ export interface AiState {
   repos: GithubRepo[];
   contact: boolean;
   trace?: Trace;
+  /** The latest fit list from the worker; only the last `fit` event is kept. */
+  fit?: FitItem[];
 }
 
 type Block = { kind: "p"; text: string } | { kind: "ul"; items: string[] };
@@ -74,6 +78,7 @@ export function AiAnswer({ ai }: { ai: AiState }) {
       {ai.status === "streaming" && !ai.text ? <p aria-hidden="true">…</p> : null}
       {ai.status === "aborted" && !ai.text ? <p className="text-xs">(stopped)</p> : null}
       {ai.status === "partial" ? <p className="text-xs">(answer cut short)</p> : null}
+      {ai.fit ? <FitChecklist items={ai.fit} /> : null}
       {ai.repos.map((r) => (
         <RepoCard key={r.name} repo={r} />
       ))}

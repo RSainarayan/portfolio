@@ -92,7 +92,7 @@ When the AI is unavailable and the request carried an attachment, show a fixed m
 
 - **Fit mode** is keyed off the presence of `attachment`: no mode flag. Pasted text is sent as an attachment with the name "Pasted job description". If the document is not a job description, or the question is unrelated to fit, the model says briefly what it can do ("I can check this role against Sainarayan's CV") and may call `report_fit` with zero items. The question cap stays at 200 characters.
 - **Tools:** `report_fit` sits beside `cite_facts`. The worker merges valid `report_fit` evidence ids into the trace's cited ids, so "How I answered" shows them even if `cite_facts` is skipped. `max_tokens` for fit-mode requests is 1,200 (normal turns stay at 800). A turn with text and no `report_fit` call is a valid answer shown as prose with no checklist. An empty answer stays an error, as today.
-- **Sizes:** text caps are in characters (client and worker). The body cap is 32,768 bytes, enough for 12,000 characters of non-ASCII text after JSON escaping. When an attachment is present, history is trimmed to the last 2 turns.
+- **Sizes:** text caps are in characters (client and worker). The worker's `MAX_BODY` is 32,768 decoded characters, enough for 12,000 characters of non-ASCII text after JSON escaping, plus a 131,072-byte hard cap (`MAX_BYTES`) on what it reads (Ruling F2). When an attachment is present, history is trimmed to the last 2 turns.
 - **pdf.js worker:** self-hosted as a static asset under the site's basePath. The site has no Content Security Policy today, so nothing blocks it.
 
 ## Left to the builder

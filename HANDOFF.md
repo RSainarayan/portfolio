@@ -106,6 +106,13 @@ Actions are pinned by major tag like `deploy.yml` (no SHAs). Nothing was run or 
     `chat-worker/.dev.vars` (git-ignored). Then run the site with
     `NEXT_PUBLIC_CHAT_URL=http://localhost:8787/chat npm run dev`. Approve the demo, including the copy for
     "(stopped)" and "(answer cut short)". Do not uncomment `ALLOW_LOCALHOST` in `wrangler.toml`.
+    Also approve the job-description check copy: "Files up to 5 MB.", "Couldn't read this file. Paste the job
+    description instead.", the fit fallback ("The fit check needs the AI, which is unavailable right now. You can
+    browse the skills and experience sections, or get in touch.") and the new privacy note ("AI answers (Claude Haiku,
+    or Gemini as backup) from my CV only. Questions and attached files' text are sent to Anthropic or Google to
+    answer; this site stores nothing."). Demo step: attach a sample job description (a PDF with a text layer, a
+    Word file or pasted text), send with an empty question, and check the checklist and "Facts the model cited".
+    Note: "Clear chat" keeps the attached file; remove it with the chip's X. Run the five `fit-*` live evals too.
 11. Only then set the repository variable `CHAT_URL` (Settings, Secrets and variables, Actions, Variables) to the
     worker URL including `/chat` (`https://<name>.<subdomain>.workers.dev/chat`) and push to `main`. Unset or empty `CHAT_URL` keeps the site scripted.
 

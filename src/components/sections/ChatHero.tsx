@@ -6,6 +6,7 @@ import { profile } from "@/data/profile";
 import { withBase } from "@/lib/site";
 import { routeQuestion, topics, type Topic } from "@/lib/chat";
 import { ChatAnswer } from "@/components/sections/ChatAnswers";
+import { ContactLinks } from "@/components/ui/ContactLinks";
 import { AiAnswer, type AiState } from "@/components/sections/AiAnswer";
 import { AttachmentControls, DEFAULT_FIT_QUESTION, useAttachment } from "@/components/sections/AttachmentChip";
 import { streamAnswer } from "@/lib/chatClient";
@@ -25,7 +26,9 @@ const MAX_EXCHANGES = 6;
 const FALLBACK = "I can answer about my work, projects, skills and how to contact me.";
 const NOTE_SCRIPTED = "Answers come from my CV — no AI yet.";
 const NOTE_AI =
-  "AI answers (Claude Haiku, or Gemini as backup) from my CV only. Questions are sent to Anthropic or Google to answer; this site stores nothing.";
+  "AI answers (Claude Haiku, or Gemini as backup) from my CV only. Questions and attached files' text are sent to Anthropic or Google to answer; this site stores nothing.";
+const FIT_FALLBACK =
+  "The fit check needs the AI, which is unavailable right now. You can browse the skills and experience sections, or get in touch.";
 const NOTE_FALLBACK = "Scripted answer (AI unavailable)";
 
 interface Exchange {
@@ -34,6 +37,8 @@ interface Exchange {
   topic: Topic | null;
   /** Set for free-text questions sent to the AI worker. */
   ai?: AiState;
+  /** The request carried an attached job description. */
+  fit?: boolean;
 }
 
 /** Pure: applies one worker event to an answer. Page side effects live in `runTool`. */
@@ -45,6 +50,8 @@ function reduceAi(ai: AiState, e: ChatEvent): AiState {
       return { ...ai, text: ai.text + e.delta };
     case "trace":
       return { ...ai, trace: { cited: e.cited, ms: e.ms, tokens: e.tokens } };
+    case "fit":
+      return { ...ai, fit: e.items };
     case "tool": {
       if (!e.ok) return ai;
       const input = (typeof e.input === "object" && e.input !== null ? e.input : {}) as { id?: unknown };
@@ -163,7 +170,7 @@ export function ChatHero() {
       repos: [],
       contact: false,
     };
-    setLog((prev) => [...prev, { id, question, topic: routeQuestion(question), ai }].slice(-MAX_EXCHANGES));
+    setLog((prev) => [...prev, { id, question, topic: routeQuestion(question), ai, fit: !!attachment }].slice(-MAX_EXCHANGES));
     void streamAnswer(
       url,
       { question, history, ...(attachment ? { attachment } : {}) },
@@ -309,6 +316,12 @@ export function ChatHero() {
                     <div className="chat-hero__bubble chat-hero__bubble--answer">
                       {x.ai && x.ai.status !== "fallback" ? (
                         <AiAnswer ai={x.ai} />
+                      ) : x.ai && x.fit ? (
+                        <div className="space-y-3">
+                          <p>{FIT_FALLBACK}</p>
+                          <ContactLinks />
+                          <p className="text-xs">{NOTE_FALLBACK}</p>
+                        </div>
                       ) : (
                         <>
                           {t ? (

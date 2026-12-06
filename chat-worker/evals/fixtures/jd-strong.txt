@@ -1,0 +1,3 @@
+Senior Software Engineer, AI Platform (synthetic example)
+
+We are a product team building agent-based features for logistics customers. You will design and ship multi-agent workflows with LangGraph and LangChain, build back-end services in Java with Spring Boot and Python, deploy to cloud on AWS using ECS and Lambda, and write testing automation with Playwright and Jest. You will work with product and design, review code, and mentor other engineers.

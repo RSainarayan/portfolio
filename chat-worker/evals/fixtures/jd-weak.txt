@@ -1,0 +1,3 @@
+Platform Engineer (synthetic example)
+
+You will write and operate production Go services and run them on Kubernetes at scale. Experience with Go is required. You will be on call for the platform and improve its reliability.

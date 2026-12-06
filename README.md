@@ -94,13 +94,26 @@ package, tests and CI job) and the browser client in `src/lib/chatClient.ts`.
   10 minutes and about 50 per day; about 300 per day overall; CORS only for `https://rsainarayan.github.io`
   (`http://localhost:3000` only when `ALLOW_LOCALHOST=1`); kill switch `CHAT_ENABLED`; primary model
   chosen by `CHAT_PRIMARY` (`claude` or `gemini`).
-- **Privacy.** The panel says: "AI answers (Claude Haiku, or Gemini as backup) from my CV only. Questions are sent
-  to Anthropic or Google to answer; this site stores nothing." The email address is never sent to the worker,
+- **Fit check.** In an AI build, a visitor can attach a job description (`.pdf` with a text layer, `.docx`, `.txt`
+  or `.md`, up to 5 MB) or paste its text. The text is extracted in the browser (pdf.js and mammoth, with the pdf.js
+  worker served from the site's own static assets) and whitespace-collapsed. Up to the first 12,000 characters of it are
+  sent to the worker with the question, and the visitor is told when the rest was left out. With no question typed,
+  the question is "Does Sainarayan fit this role?". The worker puts the text in an untrusted
+  `<job_description>` block, retrieves facts for it, and the model calls `report_fit` with at most 8 requirements,
+  each `matched`, `partial` or `none` and citing fact ids; items that cite no retrieved fact are downgraded to `none`.
+  The site shows the last list as a checklist ("no evidence on the site" for gaps). Nothing about the file is
+  stored or logged: the file and its text stay in browser memory until the chip is removed (clearing the chat keeps
+  the attached file), and the worker logs only status and elapsed time. A fit request counts as 3 questions against
+  the rate limits, keeps only the last 2 history turns and allows 1200 output tokens. If the AI is unavailable, the
+  fit request shows "The fit check needs the AI, which is unavailable right now…" with the contact links, not a
+  scripted CV answer. The request body is limited to 32,768 decoded characters with a 131,072-byte hard cap.
+- **Privacy.** The panel says: "AI answers (Claude Haiku, or Gemini as backup) from my CV only. Questions and
+  attached files' text are sent to Anthropic or Google to answer; this site stores nothing." The email address is never sent to the worker,
   the corpus or a model. The worker stores no questions or answers and logs no question or answer text (only
   status and elapsed milliseconds). Answers render as plain text, never HTML. For Anthropic and
   Google data handling, see their published terms.
 - **Evals.** `chat-worker/evals/` has about 40 cases (CV facts, out-of-scope declines, injection attempts, tool
-  use). `npm run eval -- --dry` is offline and runs inside the worker tests, but it does NOT test grounding or
+  use, plus five job-description fit cases with synthetic fixtures in `chat-worker/evals/fixtures/`). `npm run eval -- --dry` is offline and runs inside the worker tests, but it does NOT test grounding or
   injection resistance: its mock answers from each case's own expectations, so it only checks the harness, the checker
   and retrieval recall. Live grounding result: pending (owner-gated, needs API keys). A green CI is not a grounding pass.
   The live eval runs from the manual "Chat grounding eval (live)" workflow and on pushes to `main` that touch `chat-worker/`.
