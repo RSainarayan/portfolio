@@ -7,6 +7,7 @@ import { withBase } from "@/lib/site";
 import { routeQuestion, topics, type Topic } from "@/lib/chat";
 import { ChatAnswer } from "@/components/sections/ChatAnswers";
 import { AiAnswer, type AiState } from "@/components/sections/AiAnswer";
+import { AttachmentControls, DEFAULT_FIT_QUESTION, useAttachment } from "@/components/sections/AttachmentChip";
 import { streamAnswer } from "@/lib/chatClient";
 import { openSection, repoFor, showProject } from "@/lib/chatTools";
 import {
@@ -88,6 +89,7 @@ export function ChatHero() {
   logRef.current = log;
   const abort = useRef<AbortController | null>(null);
   const aiMode = !!process.env.NEXT_PUBLIC_CHAT_URL;
+  const att = useAttachment();
   const lastId = log[log.length - 1]?.id;
   const streaming = log.some((x) => x.ai?.status === "streaming");
 
@@ -142,7 +144,8 @@ export function ChatHero() {
 
   const askAi = (url: string, raw: string) => {
     abort.current?.abort();
-    const question = raw.slice(0, MAX_QUESTION);
+    const question = (raw || DEFAULT_FIT_QUESTION).slice(0, MAX_QUESTION);
+    const attachment = att.attachment;
     const history: ChatTurn[] = logRef.current
       .filter((x) => x.ai?.text)
       .slice(-MAX_HISTORY)
@@ -163,7 +166,7 @@ export function ChatHero() {
     setLog((prev) => [...prev, { id, question, topic: routeQuestion(question), ai }].slice(-MAX_EXCHANGES));
     void streamAnswer(
       url,
-      { question, history },
+      { question, history, ...(attachment ? { attachment } : {}) },
       (e) => {
         runTool(e);
         patch(id, (a) => reduceAi(a, e));
@@ -175,9 +178,9 @@ export function ChatHero() {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const q = text.trim();
-    if (!q) return;
-    if (streaming) return;
     const url = process.env.NEXT_PUBLIC_CHAT_URL;
+    if (!q && !(url && att.attachment)) return;
+    if (streaming || att.busy) return;
     if (url) askAi(url, q);
     else ask(q, routeQuestion(q));
     setText("");
@@ -255,7 +258,7 @@ export function ChatHero() {
               <button
                 type="submit"
                 aria-label="Send question"
-                disabled={streaming}
+                disabled={streaming || att.busy}
                 className="m-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-canvas transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Send aria-hidden="true" size={18} />
@@ -264,6 +267,7 @@ export function ChatHero() {
           ) : (
             <div className="chat-hero__form" aria-hidden="true" />
           )}
+          {mounted && aiMode ? <AttachmentControls state={att} /> : null}
           <ul className="mt-3 flex flex-wrap justify-center gap-2" aria-label="Topics">
             {chips}
           </ul>
