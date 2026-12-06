@@ -1,6 +1,6 @@
 # Python showcase: job-description fit engine — design
 
-Status: draft for owner approval (GCS and image-captioning decisions made by owner 2026-12-06). Separate public repository (to be created with the owner's approval). Companion to the live portfolio fit check (`2026-12-05-jd-fit-check-design.md`), which stays on the Cloudflare Worker.
+Status: draft for owner approval; builder check done (GCS and image-captioning decisions made by owner 2026-12-06). Separate public repository (to be created with the owner's approval). Companion to the live portfolio fit check (`2026-12-05-jd-fit-check-design.md`), which stays on the Cloudflare Worker.
 
 ## Intent
 
@@ -106,6 +106,16 @@ Show recruiters, through code they can read and run, that Sainarayan can build a
 
 - New public repo (name proposed at plan time; created only with owner approval), README with architecture diagram, setup, and honest limits; `.env.example` with placeholders only; recorded walkthrough (screenshots or GIF).
 - A project card for it on the portfolio site — copy approved by the owner before it ships.
+
+## Builder calls (settled by Claude after review, owner may override)
+
+- **Default CV export:** a flat list of the portfolio's public passages `{id, kind, sectionId, text}`, including GitHub repo and commit passages and Egtrade, keeping the live site's fact ids. Produced by a small export script added to the portfolio repo (part of this plan), run through the portfolio privacy gate, then copied into the showcase repo. A dedicated CV loader ingests it as one chunk per passage with `provenance.section` = sectionId and the passage id kept, so fit evidence cites the same ids as the live site. An uploaded CV (`role=cv`, any supported format) goes through the normal extractors.
+- **SQL isolation:** one read-only role per tenant (`ro_<tenant hash>`) with `USAGE` and `SELECT` only on that tenant's schema, created with the schema. Queries run inside a transaction with `SET LOCAL ROLE ro_<hash>`, `SET LOCAL search_path`, read-only mode and the 5 s timeout. sqlglot checks are a second layer, not the only one.
+- **Chat scope:** by default a message searches the tenant's active CV, the conversation's attachments, and any `doc_ids` the caller names. With `scope=all`, every `job_description` document of the tenant is included. "Which role fits best" ranks the job descriptions in scope.
+- **Attachments still indexing:** the message endpoint streams a `status` event and waits up to 30 s for the conversation's new attachments to reach a final status, then answers. Anything still `PROCESSING` is reported to the model and to the user as not yet searchable; nothing is guessed from it.
+- **Fit reports:** one report per job description, at most 8 requirements each, at most 5 job descriptions per answer. Each report is streamed as an SSE `fit` event and stored as JSONB on the assistant `Message`.
+- **Auth keys:** random high-entropy API keys compared by SHA-256 hash (keys are not passwords, so a slow hash adds nothing). Startup refuses to run with the placeholder key from `.env.example`.
+- **Tenant source:** always the authenticated request (API or MCP bearer). No tool or function takes a tenant id from model-supplied arguments; tool functions receive a server-built context object.
 
 ## Left to the builder
 
