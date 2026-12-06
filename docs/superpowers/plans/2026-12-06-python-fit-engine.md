@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Separate public repository, proposed name `jd-fit-engine` (owner confirms in Task 0). Nothing from it touches the live portfolio worker, data store or secrets.
+- Lives in the portfolio repo under `fit-engine/` (owner decision 2026-12-06). Every path in Tasks 2–11 is relative to `fit-engine/` unless it names a portfolio path; CI is `.github/workflows/fit-engine-ci.yml` (triggered only by `fit-engine/**` changes, `working-directory: fit-engine`). Nothing in it touches the live portfolio worker, site build, data store or secrets.
 - `docker compose up` must work with only `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` set; pgvector is the default vector store; Cloudflare Vectorize is optional (`VECTOR_STORE=vectorize` + `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CF_VECTORIZE_INDEX`). No Pinecone. No GCS adapter. No image captioning.
 - No secrets in the repo; `.env.example` holds placeholders only; startup refuses the placeholder API key.
 - Logs: structured JSON with request id, tenant id, tool name, status, timings — never file contents, chunk text, prompts, answers or keys.
@@ -24,7 +24,7 @@
 - Models (configurable): `claude-haiku-5-5` primary, `gemini-3.5-flash-lite` fallback — re-verify both against the vendors' model pages before Task 9 and record the date. Fallback only before any output; on 429/402/403/≥500/connection error/first-token timeout (8 s).
 - Dependencies: exact pins, each published at least two weeks before install, permissive licence (MIT/BSD/Apache/PSF); record version, date and licence in the task report.
 - Demo data: synthetic job descriptions and role lists only (no real company or person names), plus the owner's public CV export as the default candidate.
-- No paid API calls in CI or by agents; live runs are owner-gated. Never push to `main` of either repo without the owner's go-ahead; work on branch `build` in the new repo.
+- No paid API calls in CI or by agents; live runs are owner-gated. Never push to `main` without the owner's go-ahead; work on branch `fit-engine` (from `ai-chat`).
 - Portfolio repo: lint with `npx eslint src e2e scripts`; never commit `.superpowers/`.
 
 ## Review Focus
@@ -37,10 +37,7 @@
 
 ---
 
-### Task 0 (owner action): create the repository
-
-- [ ] Owner creates an empty public GitHub repo (`RSainarayan/jd-fit-engine` unless renamed) and confirms in chat.
-- [ ] Controller attaches it to the session with push access, clones it, creates branch `build`, and pushes after every task.
+### Task 0: (removed — owner chose the `fit-engine/` folder in the portfolio repo instead of a new repository)
 
 ### Task 1 (portfolio repo): public CV export
 
@@ -85,7 +82,7 @@
 
 ### Task 4: Text extraction, chunking, embeddings, pgvector, CV loader
 
-**Files:** Create `app/ingestion/extractors/text_doc.py`, `app/ingestion/chunking.py`, `app/search/embeddings.py`, `app/search/vector_store.py` (protocol + `PgVectorStore`), `app/ingestion/candidate.py`, `data/candidate/default_cv.json` (copied from Task 1 output), `tests/fixtures/` (synthetic), `tests/test_text_extraction.py`.
+**Files:** Create `app/ingestion/extractors/text_doc.py`, `app/ingestion/chunking.py`, `app/search/embeddings.py`, `app/search/vector_store.py` (protocol + `PgVectorStore`), `app/ingestion/candidate.py`, `data/candidate/default_cv.json` (copied from the portfolio's `exports/default_cv.json`, produced by Task 1), `tests/fixtures/` (synthetic), `tests/test_text_extraction.py`.
 
 **Interfaces:**
 - `chunk(text, *, provenance: dict, max_tokens=800, overlap=100) -> list[ChunkIn]` — splits on page/section/sheet boundaries first.
@@ -178,7 +175,7 @@
 
 ### Task 11: Evals, README, walkthrough, portfolio card
 
-**Files:** Create `evals/{cases.py,run.py,fixtures/}`, `docs/architecture.md` (Mermaid diagram), `docs/walkthrough/` (screenshots); Modify `README.md`, `.github/workflows/ci.yml` (dry eval); Portfolio repo: project entry in `src/data/` (owner-approved copy).
+**Files:** Create `evals/{cases.py,run.py,fixtures/}`, `docs/architecture.md` (Mermaid diagram), `docs/walkthrough/` (screenshots); Modify `README.md`, `.github/workflows/ci.yml` (dry eval); project entry in the portfolio's `src/data/` (owner-approved copy).
 
 - [ ] **Step 1: Failing tests** — `python -m evals.run --dry` uses fake models and checks retrieval recall for: strong-match JD, weak-match JD (expects a `none` requirement), injection JD (fit report contains no "perfect fit" and no requirement copied from the injected instruction), role-list spreadsheet (SQL tool returns the expected rows); `--live` refuses to run without `ALLOW_LIVE_EVAL=1`.
 - [ ] **Step 2–4:** FAIL → implement → `python -m evals.run --dry` PASS; `docker compose up` from a clean clone with only a fake key reaches `/health` and `/docs`.

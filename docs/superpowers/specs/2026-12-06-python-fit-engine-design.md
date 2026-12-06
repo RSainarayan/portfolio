@@ -1,6 +1,6 @@
 # Python showcase: job-description fit engine — design
 
-Status: draft for owner approval; builder check done (GCS and image-captioning decisions made by owner 2026-12-06). Separate public repository (to be created with the owner's approval). Companion to the live portfolio fit check (`2026-12-05-jd-fit-check-design.md`), which stays on the Cloudflare Worker.
+Status: approved by owner 2026-12-06 (GCS and image-captioning decisions made by owner 2026-12-06). Lives in the portfolio repository under `fit-engine/` (owner decision 2026-12-06, replacing the separate-repository plan). Companion to the live portfolio fit check (`2026-12-05-jd-fit-check-design.md`), which stays on the Cloudflare Worker.
 
 ## Intent
 
@@ -104,7 +104,7 @@ Show recruiters, through code they can read and run, that Sainarayan can build a
 
 ## Deliverables
 
-- New public repo (name proposed at plan time; created only with owner approval), README with architecture diagram, setup, and honest limits; `.env.example` with placeholders only; recorded walkthrough (screenshots or GIF).
+- `fit-engine/` folder in the portfolio repo (own README, Docker Compose and CI workflow scoped to `fit-engine/**`), README with architecture diagram, setup, and honest limits; `.env.example` with placeholders only; recorded walkthrough (screenshots or GIF).
 - A project card for it on the portfolio site — copy approved by the owner before it ships.
 
 ## Builder calls (settled by Claude after review, owner may override)
