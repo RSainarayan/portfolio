@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  EXTRACT_TIMEOUT_MS,
   MAX_FILE_BYTES,
   TRUNCATED_NOTE,
   extractMessage,
@@ -20,6 +21,8 @@ const fx = (n: string) => {
   const buf = readFileSync(join(__dirname, "../test/fixtures/jd", n));
   return new File([new Uint8Array(buf)], n);
 };
+
+afterEach(() => vi.useRealTimers());
 
 describe("extractText (unit)", () => {
   it("reads txt and md, collapsing whitespace", async () => {
@@ -67,13 +70,37 @@ describe("extractText (unit)", () => {
   });
   it("truncates long names to 120 chars", async () => {
     const r = await extractText(file("n".repeat(200) + ".txt", "hi"), loaders());
-    if (r.ok) expect(r.name.length).toBeLessThanOrEqual(120);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.name.length).toBe(120);
   });
   it("handles pasted text", () => {
     expect(fromPasted("  a\n\nb ")).toEqual({ ok: true, name: "Pasted job description", text: "a b", truncated: false });
     expect(fromPasted("   ")).toEqual({ ok: false, reason: "failed" });
     const r = fromPasted("a".repeat(13000));
-    expect(r).toMatchObject({ ok: true, truncated: true });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.truncated).toBe(true);
+      expect(r.text.length).toBe(12000);
+    }
+  });
+  it("does not split a surrogate pair at the cap", async () => {
+    const r = await extractText(file("a.txt", "a".repeat(11999) + "\u{1F600}" + "b"), loaders());
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.text).toBe("a".repeat(11999));
+  });
+  it("accepts exactly 5 MB", async () => {
+    const r = await extractText(file("a.pdf", new Uint8Array(MAX_FILE_BYTES)), loaders());
+    expect(r).toMatchObject({ ok: true });
+  });
+  it("empty txt or docx is failed, not no_text", async () => {
+    expect(await extractText(file("a.txt", "  "), loaders())).toEqual({ ok: false, reason: "failed" });
+    expect(await extractText(file("a.docx"), loaders({ docx: async () => "" }))).toEqual({ ok: false, reason: "failed" });
+  });
+  it("times out a loader that never resolves", async () => {
+    vi.useFakeTimers();
+    const p = extractText(file("a.pdf"), loaders({ pdf: () => new Promise<string>(() => {}) }));
+    await vi.advanceTimersByTimeAsync(EXTRACT_TIMEOUT_MS + 1);
+    expect(await p).toEqual({ ok: false, reason: "failed" });
   });
   it("has the exact copy", () => {
     expect(extractMessage("too_big")).toBe("Files up to 5 MB.");
@@ -95,6 +122,10 @@ describe("extractText (real libraries, Node)", () => {
   });
   it("fails cleanly on a corrupt PDF", async () => {
     expect(await extractText(fx("corrupt.pdf"))).toEqual({ ok: false, reason: "failed" });
+  });
+  it("fails cleanly on a corrupt docx", async () => {
+    const r = await extractText(new File([new Uint8Array([1, 2, 3, 4])], "bad.docx"));
+    expect(r).toEqual({ ok: false, reason: "failed" });
   });
   it("reads a docx", async () => {
     const r = await extractText(fx("role.docx"));

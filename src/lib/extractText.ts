@@ -1,6 +1,8 @@
 import { MAX_ATTACHMENT, MAX_ATTACHMENT_NAME, PASTED_NAME } from "./chatProtocol";
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export const EXTRACT_TIMEOUT_MS = 20000;
+export const MAX_PDF_PAGES = 100;
 export const TRUNCATED_NOTE = "Only the first part of the document was used.";
 
 export type ExtractFailure = "too_big" | "unsupported" | "no_text" | "failed";
@@ -32,14 +34,16 @@ export const defaultLoaders: Loaders = {
       // Same-origin worker: webpack emits it as a static asset under the site's basePath.
       pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
     }
-    const task = pdfjs.getDocument({ data: new Uint8Array(buf) });
-    const doc = await task.promise;
+    const task = pdfjs.getDocument({ data: new Uint8Array(buf), verbosity: 0 });
     try {
+      const doc = await task.promise;
       const pages: string[] = [];
-      for (let i = 1; i <= doc.numPages; i++) {
+      let len = 0;
+      for (let i = 1; i <= Math.min(doc.numPages, MAX_PDF_PAGES) && len <= MAX_ATTACHMENT * 2; i++) {
         const content = await (await doc.getPage(i)).getTextContent();
-        pages.push(content.items.map((it) => ("str" in it ? it.str : "")).join(" "));
-        if (pages.join(" ").length > MAX_ATTACHMENT * 2) break;
+        const t = content.items.map((it) => ("str" in it ? it.str : "")).join(" ");
+        pages.push(t);
+        len += t.length + 1;
       }
       return pages.join("\n");
     } finally {
@@ -52,14 +56,21 @@ export const defaultLoaders: Loaders = {
   },
 };
 
-function finish(name: string, raw: string): ExtractResult {
+// Cut at a limit without splitting a surrogate pair.
+function cut(s: string, n: number): string {
+  if (s.length <= n) return s;
+  const c = s.charCodeAt(n - 1);
+  return s.slice(0, c >= 0xd800 && c <= 0xdbff ? n - 1 : n);
+}
+
+function finish(name: string, raw: string, empty: ExtractFailure): ExtractResult {
   const collapsed = raw.replace(/\s+/g, " ").trim();
-  if (!collapsed) return { ok: false, reason: "no_text" };
+  if (!collapsed) return { ok: false, reason: empty };
   const truncated = collapsed.length > MAX_ATTACHMENT;
   return {
     ok: true,
-    name: name.slice(0, MAX_ATTACHMENT_NAME),
-    text: truncated ? collapsed.slice(0, MAX_ATTACHMENT) : collapsed,
+    name: cut(name, MAX_ATTACHMENT_NAME),
+    text: cut(collapsed, MAX_ATTACHMENT),
     truncated,
   };
 }
@@ -95,16 +106,27 @@ export async function extractText(file: File, loaders: Loaders = defaultLoaders)
     const kind = kindOf(file);
     if (!kind) return { ok: false, reason: "unsupported" };
     if (file.size > MAX_FILE_BYTES) return { ok: false, reason: "too_big" };
-    let raw: string;
-    if (kind === "text") raw = await readFile<string>(file, "text");
-    else raw = await loaders[kind](await readFile<ArrayBuffer>(file, "buffer"));
-    return finish(file.name, raw);
+    const work = async () => {
+      if (kind === "text") return readFile<string>(file, "text");
+      return loaders[kind](await readFile<ArrayBuffer>(file, "buffer"));
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), EXTRACT_TIMEOUT_MS);
+    });
+    try {
+      const raw = await Promise.race([work(), timeout]);
+      if (raw === null) return { ok: false, reason: "failed" };
+      return finish(file.name, raw, kind === "pdf" ? "no_text" : "failed");
+    } finally {
+      clearTimeout(timer);
+    }
   } catch {
     return { ok: false, reason: "failed" };
   }
 }
 
 export function fromPasted(text: string): ExtractResult {
-  const r = finish(PASTED_NAME, text);
+  const r = finish(PASTED_NAME, text, "failed");
   return r.ok ? r : { ok: false, reason: "failed" };
 }
