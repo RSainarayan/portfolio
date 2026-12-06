@@ -13,30 +13,32 @@
     "github:data": "node scripts/fetch-github.mjs"
   },
   "dependencies": {
+    "lucide-react": "^0.460.0",
+    "mammoth": "1.13.0",
     "next": "^15.0.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "lucide-react": "^0.460.0"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "typescript": "^5.6.0",
+    "@axe-core/playwright": "^4.10.0",
+    "@eslint/eslintrc": "^3.1.0",
+    "@playwright/test": "^1.49.0",
+    "@tailwindcss/postcss": "^4.0.0",
+    "@testing-library/jest-dom": "^6.6.0",
+    "@testing-library/react": "^16.0.0",
+    "@testing-library/user-event": "^14.5.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "tailwindcss": "^4.0.0",
-    "@tailwindcss/postcss": "^4.0.0",
-    "postcss": "^8.4.0",
+    "@vitejs/plugin-react": "^4.3.0",
     "eslint": "^9.0.0",
     "eslint-config-next": "^15.0.0",
-    "@eslint/eslintrc": "^3.1.0",
-    "vitest": "^2.1.0",
-    "@vitejs/plugin-react": "^4.3.0",
     "jsdom": "^25.0.0",
-    "@testing-library/react": "^16.0.0",
-    "@testing-library/jest-dom": "^6.6.0",
-    "@testing-library/user-event": "^14.5.0",
-    "@playwright/test": "^1.49.0",
-    "@axe-core/playwright": "^4.10.0",
-    "serve": "^14.2.0"
+    "postcss": "^8.4.0",
+    "serve": "^14.2.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
   }
 }
