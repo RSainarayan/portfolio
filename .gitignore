@@ -45,3 +45,6 @@ next-env.d.ts
 # agent runner logs
 .agent-runs/
 .superpowers/
+
+# public CV export for the Python showcase
+/exports/

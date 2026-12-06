@@ -10,7 +10,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "check:out": "node scripts/check-out.mjs",
-    "github:data": "node scripts/fetch-github.mjs"
+    "github:data": "node scripts/fetch-github.mjs",
+    "export:cv": "vite-node scripts/export-cv.ts"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",
