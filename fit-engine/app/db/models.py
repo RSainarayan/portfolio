@@ -104,6 +104,13 @@ class Tenant(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     name: Mapped[str] = mapped_column(String(200), unique=True)
     key_sha256: Mapped[str] = mapped_column(String(SHA256_HEX_LENGTH), unique=True)
+    # The CV fit reports are scored against: one per tenant by construction.
+    # Cleared if that document is deleted. `use_alter`: tenants <-> documents cycle.
+    active_cv_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("documents.id", ondelete="SET NULL", use_alter=True),
+        nullable=True,
+    )
     created_at: Mapped[datetime] = _created_at()
 
     __table_args__ = (CheckConstraint("key_sha256 ~ '^[0-9a-f]{64}$'", name="key_sha256_hex"),)

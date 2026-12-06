@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Document, DocumentRole, DocumentStatus, TabularTable
 from app.ingestion import queue
+from app.ingestion.candidate import activate_cv
 from app.storage.base import ObjectStorage, object_key
 
 logger = logging.getLogger("app.ingestion.documents")
@@ -61,6 +62,7 @@ def clean_filename(name: str | None) -> str:
 class StoredUpload:
     document: Document
     created: bool  # False: same bytes were already uploaded by this tenant
+    requeued: bool = False  # existing FAILED document queued for another run
 
 
 async def _existing(db: AsyncSession, tenant_id: uuid.UUID, file_hash: str) -> Document | None:
@@ -82,11 +84,16 @@ async def store_upload(
     max_attempts: int = 3,
 ) -> StoredUpload:
     """Store bytes, create the document and queue it, or return the tenant's
-    existing document for the same bytes (no new job). Commits."""
+    existing document for the same bytes (no new job). Commits.
+
+    For an existing document: if it FAILED, it is queued again (status back
+    to UPLOADED); with role=cv it is promoted to the tenant's CV (active at
+    once if already INDEXED, otherwise when the worker indexes it).
+    """
     file_hash = hashlib.sha256(data).hexdigest()
     existing = await _existing(db, tenant_id, file_hash)
     if existing is not None:
-        return StoredUpload(existing, created=False)
+        return await _reuse_existing(db, existing, role=role, max_attempts=max_attempts)
 
     doc_id = uuid.uuid4()
     key = object_key(tenant_id, doc_id, file_hash)
@@ -132,6 +139,35 @@ async def store_upload(
         extra={"doc_id": str(doc_id), "size_bytes": len(data), "status": document.status},
     )
     return StoredUpload(document, created=True)
+
+
+async def _reuse_existing(
+    db: AsyncSession, doc: Document, *, role: DocumentRole, max_attempts: int
+) -> StoredUpload:
+    requeued = False
+    changed = False
+    if (
+        doc.status == DocumentStatus.FAILED
+        and doc.storage_key
+        and await queue.requeue(db, doc.id, doc.file_hash, max_attempts=max_attempts)
+    ):
+        doc.status = DocumentStatus.UPLOADED
+        doc.status_detail = None
+        requeued = changed = True
+    if role == DocumentRole.CV:
+        if doc.status == DocumentStatus.INDEXED:
+            await activate_cv(db, doc.tenant_id, doc.id)
+        else:
+            doc.role = DocumentRole.CV  # the worker activates it once INDEXED
+        changed = True
+    if changed:
+        await db.commit()
+        await db.refresh(doc)
+        logger.info(
+            "duplicate upload reused",
+            extra={"doc_id": str(doc.id), "status": doc.status, "requeued": requeued},
+        )
+    return StoredUpload(doc, created=False, requeued=requeued)
 
 
 async def get_document(

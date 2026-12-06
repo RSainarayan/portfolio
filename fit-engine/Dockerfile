@@ -15,10 +15,12 @@ RUN pip install -r requirements.lock \
 
 COPY pyproject.toml README.md LICENSE alembic.ini ./
 COPY app ./app
+# The default candidate CV (privacy-gated portfolio export), loaded at startup.
+COPY data/candidate ./data/candidate
 # No build isolation: the pinned hatchling above is used, nothing unpinned is fetched.
 RUN pip install --no-deps --no-build-isolation . \
     && useradd --system --uid 10001 --home-dir /srv fit \
-    && mkdir -p /srv/data/storage \
+    && mkdir -p /srv/data/storage /srv/data/models \
     && chown -R fit /srv
 
 USER fit

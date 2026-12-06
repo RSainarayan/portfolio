@@ -1,8 +1,10 @@
 """Ingestion worker: ``python -m app.ingestion.worker``.
 
-Loop: claim a job -> document PROCESSING -> classify -> route to an extractor ->
-``asyncio.wait_for(extract, extraction_timeout)`` -> persist chunks/tables ->
-complete (one transaction). Any error is a failed attempt (retried with
+Loop: claim a job -> (superseded? complete, document untouched) -> document
+PROCESSING -> classify -> route to an extractor ->
+``asyncio.wait_for(extract, extraction_timeout)`` -> embed chunks (thread, same
+timeout) -> persist chunks/vectors/tables (+ promote an INDEXED role=cv
+document to active CV) -> complete (one transaction). Any error is a failed attempt (retried with
 backoff, dead after ``max_attempts``); nothing an extractor does can stop the
 loop. SIGTERM/SIGINT: finish the current job, then exit.
 
@@ -19,20 +21,24 @@ import os
 import signal
 import socket
 import time
+import uuid
 from collections.abc import Awaitable, Callable
 
-from sqlalchemy import delete, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings, get_settings, validate_for_startup
 from app.core.context import ToolContext
 from app.core.logging import configure_logging
-from app.db.models import ContentChunk, Document, DocumentStatus, IngestionJob
+from app.db.models import Document, DocumentRole, DocumentStatus, IngestionJob
 from app.db.session import create_engine, create_sessionmaker
 from app.ingestion import queue
+from app.ingestion.candidate import activate_cv
 from app.ingestion.classifier import classify
+from app.ingestion.indexing import replace_chunks
 from app.ingestion.registry import ExtractorRegistry, default_registry
 from app.ingestion.types import ExtractResult, TableIn
+from app.search.embeddings import Embedder, build_embedder, embed_texts
+from app.search.vector_store import PgVectorStore, VectorStore
 from app.storage import build_storage
 from app.storage.base import ObjectStorage
 
@@ -55,33 +61,27 @@ async def ignore_tables(ctx: ToolContext, doc: Document, tables: list[TableIn]) 
 
 
 async def persist_result(
-    ctx: ToolContext, doc: Document, result: ExtractResult, table_sink: TableSink = ignore_tables
-) -> None:
-    """Write an extraction into the session (no commit).
+    ctx: ToolContext,
+    doc: Document,
+    result: ExtractResult,
+    table_sink: TableSink = ignore_tables,
+    *,
+    vectors: list[list[float]] | None = None,
+    vector_store: VectorStore | None = None,
+) -> list[uuid.UUID]:
+    """Write an extraction into the session (no commit). Returns the chunk ids.
 
-    Chunks replace the document's previous chunks, so re-running a job (lease
-    reclaimed, new bytes) never leaves two sets. Embeddings stay NULL here;
-    the embedding step fills them.
+    Chunks replace the document's previous chunks (and their vectors), so
+    re-running a job (lease reclaimed, new bytes) never leaves two sets.
+    `vectors` (one per chunk, same order) go to `vector_store`; without them
+    embeddings stay NULL.
     """
-    await ctx.db.execute(delete(ContentChunk).where(ContentChunk.document_id == doc.id))
-    if result.chunks:
-        await ctx.db.execute(
-            insert(ContentChunk),
-            [
-                {
-                    "tenant_id": doc.tenant_id,
-                    "document_id": doc.id,
-                    "chunk_index": i,
-                    "text": chunk.text,
-                    "locator": chunk.locator,
-                }
-                for i, chunk in enumerate(result.chunks)
-            ],
-        )
+    chunk_ids = await replace_chunks(ctx, doc.id, result.chunks, vectors, vector_store)
     await table_sink(ctx, doc, result.tables)
     doc.status = result.status
     doc.status_detail = result.detail
     doc.doc_metadata = {**(doc.doc_metadata or {}), **result.metadata}
+    return chunk_ids
 
 
 class Worker:
@@ -94,6 +94,8 @@ class Worker:
         registry: ExtractorRegistry | None = None,
         worker_id: str | None = None,
         table_sink: TableSink = ignore_tables,
+        embedder: Embedder | None = None,
+        vector_store: VectorStore | None = None,
     ) -> None:
         self.sessionmaker = sessionmaker
         self.storage = storage
@@ -101,6 +103,9 @@ class Worker:
         self.registry = registry if registry is not None else default_registry
         self.worker_id = worker_id or f"{socket.gethostname()}-{os.getpid()}"
         self.table_sink = table_sink
+        # Lazy: the real model loads on the first embed, never at startup.
+        self.embedder = embedder if embedder is not None else build_embedder(settings)
+        self.vector_store = vector_store if vector_store is not None else PgVectorStore()
 
     async def run_once(self) -> bool:
         """Process at most one job. Returns True if a job was claimed."""
@@ -134,6 +139,11 @@ class Worker:
             # Deleted meanwhile; its job row is gone with it (cascade).
             done = await queue.complete(db, job)
             return {"status": "document_gone", "completed": done}
+        if doc.file_hash != job.file_hash:
+            # The document now holds other bytes (their own job does the work).
+            # Finish this one without touching the document.
+            done = await queue.complete(db, job)
+            return {"status": "superseded", "completed": done}
 
         doc.status = DocumentStatus.PROCESSING
         doc.status_detail = None
@@ -159,10 +169,17 @@ class Worker:
             db=db,
             settings=self.settings,
         )
-        result = await asyncio.wait_for(
-            extractor.extract(ctx, doc, data), timeout=self.settings.extraction_timeout_seconds
+        timeout = self.settings.extraction_timeout_seconds
+        result = await asyncio.wait_for(extractor.extract(ctx, doc, data), timeout=timeout)
+        # Embedded before anything is written, in a thread, under the same limit.
+        vectors = await asyncio.wait_for(
+            embed_texts(self.embedder, [c.text for c in result.chunks]), timeout=timeout
         )
-        await persist_result(ctx, doc, result, self.table_sink)
+        await persist_result(
+            ctx, doc, result, self.table_sink, vectors=vectors, vector_store=self.vector_store
+        )
+        if doc.role == DocumentRole.CV and result.status == DocumentStatus.INDEXED:
+            await activate_cv(db, doc.tenant_id, doc.id)
         status = result.status.value
         if not await queue.complete(db, job):
             return {"status": "lease_lost"}

@@ -67,6 +67,42 @@ async def enqueue(
     return (await db.scalars(stmt)).one_or_none()
 
 
+async def requeue(
+    db: AsyncSession,
+    doc_id: uuid.UUID,
+    file_hash: str,
+    *,
+    max_attempts: int = 3,
+) -> IngestionJob | None:
+    """Give (doc_id, file_hash) a fresh run if its job is dead (or missing).
+
+    The dead job row is reset in place (status queued, attempts 0), because
+    (doc_id, file_hash) is unique. Returns None if a live or finished job
+    already covers the pair. Flushes, does not commit.
+    """
+    stmt = (
+        update(IngestionJob)
+        .where(
+            IngestionJob.doc_id == doc_id,
+            IngestionJob.file_hash == file_hash,
+            IngestionJob.status == JobStatus.DEAD,
+        )
+        .values(
+            status=JobStatus.QUEUED,
+            attempts=0,
+            max_attempts=max_attempts,
+            lease_until=None,
+            last_error=None,
+        )
+        .returning(IngestionJob)
+        .execution_options(synchronize_session=False, populate_existing=True)
+    )
+    job = (await db.scalars(stmt)).one_or_none()
+    if job is not None:
+        return job
+    return await enqueue(db, doc_id, file_hash, max_attempts=max_attempts)
+
+
 async def _bury_lost_jobs(db: AsyncSession) -> None:
     """Expired `running` jobs with no attempts left go dead (doc -> FAILED)."""
     rows = await db.execute(

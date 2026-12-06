@@ -126,7 +126,9 @@ async def upload_document(request: Request, response: Response, ctx: Ctx) -> Doc
     """Multipart upload (`file`, optional `role`, optional `conversation_id`).
 
     202 with a new document queued for ingestion, or 200 with the existing
-    document when this tenant already uploaded the same bytes.
+    document when this tenant already uploaded the same bytes (202 with
+    `duplicate: true` if that document had FAILED and was queued again).
+    With `role=cv`, an existing document is promoted to the tenant's CV.
     """
     limit = ctx.settings.max_upload_bytes
     body_cap = limit + MULTIPART_OVERHEAD_BYTES
@@ -177,7 +179,7 @@ async def upload_document(request: Request, response: Response, ctx: Ctx) -> Doc
     finally:
         await form.close()
 
-    if not stored.created:
+    if not stored.created and not stored.requeued:
         response.status_code = status.HTTP_200_OK
     return DocumentAccepted(
         id=stored.document.id, status=stored.document.status, duplicate=not stored.created

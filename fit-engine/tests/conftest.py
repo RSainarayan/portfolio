@@ -106,6 +106,8 @@ def settings(database_url: str, demo_key: str, tmp_path: Path) -> Settings:
         demo_api_key=SecretStr(demo_key),
         storage_backend="local",
         storage_root=str(tmp_path / "storage"),
+        embedder="fake",
+        load_default_cv_on_startup=False,
     )
 
 

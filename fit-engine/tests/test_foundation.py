@@ -69,7 +69,7 @@ async def test_migration_upgrade_and_downgrade(empty_database_url: str) -> None:
     conn = await asyncpg.connect(_asyncpg_dsn(empty_database_url))
     try:
         version = await conn.fetchval("SELECT version_num FROM alembic_version")
-        assert version == "0002_document_ingestion"
+        assert version == "0003_active_cv"
         col = await conn.fetchrow(
             """SELECT format_type(a.atttypid, a.atttypmod) AS t, a.attnotnull AS nn
                FROM pg_attribute a WHERE a.attrelid = 'content_chunks'::regclass
@@ -147,6 +147,9 @@ def test_settings_defaults_match_global_constraints() -> None:
     assert s.fallback_model == "gemini-3.5-flash-lite"
     assert s.first_token_timeout_seconds == 8
     assert s.vector_store == "pgvector"
+    assert s.embedder == "fastembed"
+    assert s.embedding_cache_dir == "data/models"
+    assert s.default_cv_path == "data/candidate/default_cv.json"
 
 
 async def test_startup_refuses_placeholder_key(database_url: str) -> None:

@@ -7,6 +7,8 @@ x-app-env: &app-env
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fit}:${POSTGRES_PASSWORD:-fit-local-dev-only}@db:5432/${POSTGRES_DB:-fit_engine}
   # api and worker share the uploaded files through the `storage` volume.
   STORAGE_ROOT: /srv/data/storage
+  # The embedding model (bge-small) is downloaded once into the `models` volume.
+  EMBEDDING_CACHE_DIR: /srv/data/models
 
 services:
   db:
@@ -32,6 +34,7 @@ services:
     environment: *app-env
     volumes:
       - storage:/srv/data/storage
+      - models:/srv/data/models
     # Migrations run before the server starts (see the Dockerfile CMD).
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log"]
     ports:
@@ -55,7 +58,10 @@ services:
     environment: *app-env
     volumes:
       - storage:/srv/data/storage
+      - models:/srv/data/models
     command: ["python", "-m", "app.ingestion.worker"]
+    # Let the job in hand finish (extraction is capped at 60 s) before SIGKILL.
+    stop_grace_period: 90s
     depends_on:
       # Waiting for a healthy api means migrations have been applied.
       api:
@@ -67,3 +73,4 @@ services:
 volumes:
   pgdata:
   storage:
+  models:

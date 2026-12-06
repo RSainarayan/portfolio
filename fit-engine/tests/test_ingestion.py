@@ -283,6 +283,8 @@ async def test_upload_limit_boundary(
         demo_api_key=SecretStr(demo_key),
         storage_root=str(tmp_path / "s"),
         max_upload_bytes=1000,
+        embedder="fake",
+        load_default_cv_on_startup=False,
     )
     application = create_app(s)
     async with application.router.lifespan_context(application):

@@ -7,7 +7,6 @@ Later tasks add extractors with ``register(MyExtractor())`` at import time of
 from __future__ import annotations
 
 from app.ingestion.classifier import Classification
-from app.ingestion.extractors.fallback import FallbackExtractor
 from app.ingestion.types import ChunkIn, Extractor, ExtractResult, TableIn
 
 __all__ = [
@@ -25,7 +24,16 @@ __all__ = [
 class ExtractorRegistry:
     def __init__(self, fallback: Extractor | None = None) -> None:
         self._by_modality: dict[str, Extractor] = {}
-        self.fallback: Extractor = fallback if fallback is not None else FallbackExtractor()
+        self._fallback = fallback
+
+    @property
+    def fallback(self) -> Extractor:
+        # Imported lazily: extractor modules import this one to register.
+        if self._fallback is None:
+            from app.ingestion.extractors.fallback import FallbackExtractor
+
+            self._fallback = FallbackExtractor()
+        return self._fallback
 
     def register(self, extractor: Extractor) -> Extractor:
         """Handle every modality the extractor declares (last registration wins)."""

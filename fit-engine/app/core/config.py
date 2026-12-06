@@ -63,6 +63,15 @@ class Settings(BaseSettings):
     # --- retrieval -----------------------------------------------------------------
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dimensions: int = 384
+    # "fake" is a deterministic hash embedder for tests; never for real use.
+    embedder: Literal["fastembed", "fake"] = "fastembed"
+    # Where fastembed keeps the downloaded model (a volume in docker compose).
+    embedding_cache_dir: str = "data/models"
+    embedding_batch_size: int = Field(default=32, gt=0)
+
+    # --- candidate CV -------------------------------------------------------------
+    default_cv_path: str = "data/candidate/default_cv.json"
+    load_default_cv_on_startup: bool = True
     rrf_k: int = Field(default=60, gt=0)
     vector_store: Literal["pgvector", "vectorize"] = "pgvector"
     cf_account_id: str | None = None
