@@ -72,9 +72,19 @@ describe("scanCvExport", () => {
     const mk = (text: string) => ({ ...base, passages: [{ ...base.passages[0], text }] });
     const id = base.passages[0].id;
     expect(scanCvExport(mk(`mail ${profile.email.user}`), [], profile.email)).toEqual([`email part found in passage ${id}`]);
-    const ph = scanCvExport(mk("call 555 123-4567 or +1 (555) 123.4567"), [], profile.email);
-    expect(ph).toEqual([`phone-like digit run found in passage ${id}`]);
     expect(scanCvExport(mk("In 2024-2026 I shipped 12 things"), [], profile.email)).toEqual([]);
+  });
+
+  const mkText = (text: string) => {
+    const base = buildCvExport(buildCorpusFrom({ github: planted }), now);
+    return { exp: { ...base, passages: [{ ...base.passages[0], text }] }, id: base.passages[0].id };
+  };
+  it.each(["(555) 123-4567", "+1 (555) 123.4567", "555 123-4567", "07911 123456"])("flags phone-like %s on its own", (num) => {
+    const { exp, id } = mkText(`call ${num} now`);
+    expect(scanCvExport(exp, [], profile.email)).toEqual([`phone-like digit run found in passage ${id}`]);
+  });
+  it.each(["2025-01-10 to 2026-11-30", "v1.2.3"])("does not flag %s", (txt) => {
+    expect(scanCvExport(mkText(txt).exp, [], profile.email)).toEqual([]);
   });
 });
 

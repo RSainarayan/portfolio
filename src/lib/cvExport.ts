@@ -19,8 +19,8 @@ export function buildCvExport(passages: Passage[], now: Date): CvExport {
   };
 }
 
-// A run of digits with optional single separators (space . - ( )) containing >= 9 digits.
-const DIGIT_RUN = /\d(?:[ .\-()]?\d)*/g;
+// A run of digits with up to two adjacent separators (space . - ( )) between digits, containing >= 9 digits.
+const DIGIT_RUN = /\d(?:[ .\-()]{0,2}\d)*/g;
 function hasPhoneLikeRun(text: string): boolean {
   for (const m of text.matchAll(DIGIT_RUN)) {
     if (m[0].replace(/\D/g, "").length >= 9) return true;
@@ -32,6 +32,7 @@ export function scanCvExport(exp: CvExport, patterns: RegExp[], email: { user: s
   const findings: string[] = [];
   for (const p of exp.passages) {
     patterns.forEach((re, i) => {
+      re.lastIndex = 0;
       if (re.test(p.text)) findings.push(`blocklist pattern #${i + 1} matches passage ${p.id}`);
     });
     const lower = p.text.toLowerCase();
