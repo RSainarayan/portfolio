@@ -1,6 +1,6 @@
 # Python showcase: job-description fit engine — design
 
-Status: draft for owner approval. Separate public repository (to be created with the owner's approval). Companion to the live portfolio fit check (`2026-12-05-jd-fit-check-design.md`), which stays on the Cloudflare Worker.
+Status: draft for owner approval (GCS and image-captioning decisions made by owner 2026-12-06). Separate public repository (to be created with the owner's approval). Companion to the live portfolio fit check (`2026-12-05-jd-fit-check-design.md`), which stays on the Cloudflare Worker.
 
 ## Intent
 
@@ -20,7 +20,8 @@ Show recruiters, through code they can read and run, that Sainarayan can build a
 
 - Hosting it anywhere. It runs locally or in CI only.
 - A web UI beyond FastAPI's built-in docs page; the demo is API + MCP + a recorded walkthrough.
-- A GCS storage adapter — **pending owner confirmation** (owner's original spec listed S3 / GCS / local). Proposed: build local filesystem and S3-compatible; the storage protocol allows GCS later.
+- A GCS storage adapter (owner decision, 2026-12-06): local filesystem and S3-compatible (incl. MinIO) are built; the storage protocol leaves room for GCS later.
+- Image captioning (owner decision, 2026-12-06): OCR covers text in images; captioning would send images to a third party for little benefit.
 - Pinecone (owner decision, 2026-12-06).
 - Any connection to the live portfolio's worker, data store or secrets.
 
@@ -45,7 +46,7 @@ Show recruiters, through code they can read and run, that Sainarayan can build a
 - Official `mcp` Python SDK, Streamable HTTP mounted at `/mcp` on the same app.
 - Official `anthropic` and `google-genai` SDKs behind one orchestrator interface. Default models match the live site: `claude-haiku-5-5` primary, `gemini-3.5-flash-lite` fallback (verified 2026-12-03; re-check at build). Configurable.
 - **Embeddings (Claude's call):** local `BAAI/bge-small-en-v1.5` (384 dims) via `fastembed` (ONNX, no PyTorch), used for both pgvector and Vectorize so results are comparable and the default needs no API key. Same model family and dimension as the live site's Vectorize index.
-- **Extraction libraries (Claude's call, exact versions pinned at build):** `pypdf`/`pdfplumber` (PDF text), `python-docx`, `beautifulsoup4` (HTML), stdlib for JSON/XML/code, `pandas` + `openpyxl` + `xlrd` + `pyarrow` (tabular), `pytesseract` + Tesseract in the image (OCR), `faster-whisper` as an optional extra for audio/video (off by default), image captioning — **pending owner decision** (owner's original spec listed it as optional; it needs a vision model, which would send images to Anthropic or Google), `python-magic`/`filetype` for detection, `sqlglot` for SQL validation.
+- **Extraction libraries (Claude's call, exact versions pinned at build):** `pypdf`/`pdfplumber` (PDF text), `python-docx`, `beautifulsoup4` (HTML), stdlib for JSON/XML/code, `pandas` + `openpyxl` + `xlrd` + `pyarrow` (tabular), `pytesseract` + Tesseract in the image (OCR), `faster-whisper` as an optional extra for audio/video (off by default), `python-magic`/`filetype` for detection, `sqlglot` for SQL validation.
 - Tests: `pytest`, `pytest-asyncio`, Postgres with pgvector as a CI service container; mocked LLMs, fake Vectorize, local storage.
 
 ## How it works
