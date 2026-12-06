@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "exported_at": "2026-12-06T03:22:53.576Z",
+  "passages": [
+    {
+      "id": "core",
+      "kind": "core",
+      "sectionId": "about",
+      "text": "Sainarayan Rajasekaran — AI Developer & Full-Stack Software Engineer. Current role: Technical Lead · Software Engineer at Egtrade (Feb 2024 – Present). Availability: Open to contract roles. Location: Melbourne, VIC · Open to relocation. Main stack: LangGraph, RAG, MCP, Java, TypeScript, Python. GitHub: https://github.com/RSainarayan. LinkedIn: https://www.linkedin.com/in/sainarayan-r."
+    },
+    {
+      "id": "fact-about-1",
+      "kind": "fact",
+      "sectionId": "about",
+      "text": "Technical lead at Egtrade since February 2024, taking solutions from client requirements and design through to production support."
+    },
+    {
+      "id": "fact-about-2",
+      "kind": "fact",
+      "sectionId": "about",
+      "text": "I build AI agents and multi-agent workflows with LangChain and LangGraph, RAG solutions, MCP servers and clients, and LLM-powered applications running in production — alongside Java Spring Boot, TypeScript/Node.js and Python services with React, Vue and Angular front ends, and REST and GraphQL APIs on AWS and Azure."
+    },
+    {
+      "id": "fact-about-3",
+      "kind": "fact",
+      "sectionId": "about",
+      "text": "I use AI coding agents every day and review AI-generated code critically, with a strong security focus as a Certified Ethical Hacker (CEH)."
+    },
+    {
+      "id": "fact-ai-work-1",
+      "kind": "fact",
+      "sectionId": "ai-work",
+      "text": "AI work — LLM-powered search engine: Built an LLM-powered search engine for the Local Shipment Delivery Scheduler. Tech: LLM."
+    },
+    {
+      "id": "fact-ai-work-2",
+      "kind": "fact",
+      "sectionId": "ai-work",
+      "text": "AI work — AI agents with LangChain & LangGraph: Built AI agents with LangChain and LangGraph, RAG and MCP. Tech: LangChain, LangGraph, RAG, MCP."
+    },
+    {
+      "id": "fact-ai-work-3",
+      "kind": "fact",
+      "sectionId": "ai-work",
+      "text": "AI work — Claude-skills listing automation: Built AI-powered automation with custom Claude skills that diagnoses and fixes erroring Amazon Marketplace listings, with human approval steps and agent permission limits. Tech: Custom Claude skills, Human approval steps, Agent permissions."
+    },
+    {
+      "id": "fact-experience-1",
+      "kind": "fact",
+      "sectionId": "experience",
+      "text": "Experience — Technical Lead · Software Engineer at Egtrade, Feb 2024 – Present. Software Engineer (Part-Time) (Melbourne, Jul 2025 – Present); Offshore Contractor (India, Feb 2024 – Apr 2025)."
+    },
+    {
+      "id": "fact-experience-2",
+      "kind": "fact",
+      "sectionId": "experience",
+      "text": "Experience at Egtrade — Built an LLM-powered search engine for the Local Shipment Delivery Scheduler, and AI agents with LangChain and LangGraph, RAG and MCP."
+    },
+    {
+      "id": "fact-experience-3",
+      "kind": "fact",
+      "sectionId": "experience",
+      "text": "Experience at Egtrade — Built AI-powered automation with custom Claude skills that diagnoses and fixes erroring Amazon Marketplace listings, with human approval steps and agent permission limits."
+    },
+    {
+      "id": "fact-experience-4",
+      "kind": "fact",
+      "sectionId": "experience",
+      "text": "Experience at Egtrade — Lead end-to-end full-stack delivery as technical lead, turning client requirements into React microfrontends backed by Java Spring Boot and TypeScript/Node.js microservices."
+    },
+    {
+      "id": "fact-experience-5",
+      "kind": "fact",
+      "sectionId": "experience",
+      "text": "Experience at Egtrade — Design and version REST and GraphQL APIs integrating Shopify, Kmart/Mirakl, carriers (AusPost eParcel, MYFASTWAY, DIRECTFREIGHT) and warehouse systems."
+    },
+    {
+      "id": "fact-experience-6",
+      "kind": "fact",
+      "sectionId": "experience",
+      "text": "Experience at Egtrade — Deploy on AWS ECS and EC2 with Terraform, Docker and GitHub Actions CI/CD, using feature flags and rollbacks, and publish APIs through Azure API Management."
+    },
+    {
+      "id": "fact-experience-7",
+      "kind": "fact",
+      "sectionId": "experience",
+      "text": "Experience at Egtrade — Led the company's public website in React, and built an order analytics dashboard and a Power BI revenue forecasting dashboard."
+    },
+    {
+      "id": "fact-experience-8",
+      "kind": "fact",
+      "sectionId": "experience",
+      "text": "Experience at Egtrade — Lead root-cause analysis on production issues such as a manifest-creation race condition, and write unit and end-to-end tests with Jest and Playwright."
+    },
+    {
+      "id": "fact-skills-1",
+      "kind": "fact",
+      "sectionId": "skills",
+      "text": "Skills — Agentic AI: LangGraph, LangChain, multi-agent workflows, RAG, MCP servers and clients, LLM APIs, prompt engineering, custom Claude skills, human approval steps, agent permissions."
+    },
+    {
+      "id": "fact-skills-2",
+      "kind": "fact",
+      "sectionId": "skills",
+      "text": "Skills — AI dev tools: Claude Code, Codex, GitHub Copilot."
+    },
+    {
+      "id": "fact-skills-3",
+      "kind": "fact",
+      "sectionId": "skills",
+      "text": "Skills — Back end: Java (Spring Boot, WebFlux, Hibernate/JPA), Node.js, Python (async, OOP), Kotlin, REST, GraphQL, BFF, microservices."
+    },
+    {
+      "id": "fact-skills-4",
+      "kind": "fact",
+      "sectionId": "skills",
+      "text": "Skills — Front end: React, TypeScript, JavaScript, Next.js, Vue 3, Angular, microfrontends, HTML, CSS, Electron."
+    },
+    {
+      "id": "fact-skills-5",
+      "kind": "fact",
+      "sectionId": "skills",
+      "text": "Skills — Cloud and DevOps: AWS (ECS, EC2, Lambda, S3, SQS, EventBridge, Route 53), Azure (API Management, Azure DevOps), Google Cloud, Terraform, Docker, Kubernetes, GitHub Actions."
+    },
+    {
+      "id": "fact-skills-6",
+      "kind": "fact",
+      "sectionId": "skills",
+      "text": "Skills — Databases: PostgreSQL, SQL Server (stored procedures), MariaDB/MySQL, Snowflake, MongoDB, DynamoDB."
+    },
+    {
+      "id": "fact-skills-7",
+      "kind": "fact",
+      "sectionId": "skills",
+      "text": "Skills — Testing and security: Jest, Vitest, Playwright, OAuth 2.0, JWT, secrets management, least privilege, CEH."
+    },
+    {
+      "id": "fact-education-1",
+      "kind": "fact",
+      "sectionId": "education",
+      "text": "Education — Master of IT (Professional), Cybersecurity, Deakin University. Jul 2025 – Feb 2027 (expected). Distinction average."
+    },
+    {
+      "id": "fact-education-2",
+      "kind": "fact",
+      "sectionId": "education",
+      "text": "Education — Bachelor of Engineering, Computer Science and Engineering, Sri Ramakrishna Engineering College, India. 2020 – 2024. CGPA 8.0/10."
+    },
+    {
+      "id": "fact-education-3",
+      "kind": "fact",
+      "sectionId": "education",
+      "text": "Certification — Certified Ethical Hacker (CEH), EC-Council. Renewal in progress."
+    },
+    {
+      "id": "fact-education-4",
+      "kind": "fact",
+      "sectionId": "education",
+      "text": "Award — 1st Place, Smart India Hackathon 2023, Government of India. Fisher App, a real-time GPS coastal safety app."
+    },
+    {
+      "id": "project-fisher-app",
+      "kind": "project",
+      "sectionId": "projects",
+      "text": "Project — Fisher App: A real-time GPS coastal safety app. Highlights: 1st Place, Smart India Hackathon 2023 (Government of India); Government of India registered software copyright (Reg. No. SW-16663/2023)."
+    },
+    {
+      "id": "project-redback",
+      "kind": "project",
+      "sectionId": "projects",
+      "text": "Project — Redback Operations: Deployment Team Lead for a team project working with Garmin smartwatch data."
+    },
+    {
+      "id": "project-portfolio",
+      "kind": "project",
+      "sectionId": "projects",
+      "text": "Project — This portfolio: Typed, tested Next.js site built with a multi-agent AI workflow and deployed by GitHub Actions. Tech: Next.js, TypeScript, Tailwind CSS, Vitest, Playwright. https://github.com/RSainarayan/portfolio"
+    }
+  ]
+}
