@@ -31,7 +31,6 @@ dependencies = [
     "defusedxml==0.7.1",
     "pillow==13.0.0",
     "pytesseract==0.3.13",
-    "pdf2image==1.17.0",
 ]
 
 [project.optional-dependencies]
@@ -75,5 +74,5 @@ plugins = ["pydantic.mypy"]
 exclude = ["app/migrations/versions/"]
 
 [[tool.mypy.overrides]]
-module = ["pgvector.*", "asyncpg.*", "boto3.*", "botocore.*", "filetype.*", "fastembed.*", "docx.*", "defusedxml.*", "pytesseract.*", "pdf2image.*", "faster_whisper.*"]
+module = ["pgvector.*", "asyncpg.*", "boto3.*", "botocore.*", "filetype.*", "fastembed.*", "docx.*", "defusedxml.*", "pytesseract.*", "faster_whisper.*"]
 ignore_missing_imports = true

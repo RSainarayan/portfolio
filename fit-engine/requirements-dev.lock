@@ -111,15 +111,12 @@ packaging==26.3
     #   pytest
 pathspec==1.1.1
     # via mypy
-pdf2image==1.17.0
-    # via fit-engine (pyproject.toml)
 pgvector==0.5.1
     # via fit-engine (pyproject.toml)
 pillow==13.0.0
     # via
     #   fit-engine (pyproject.toml)
     #   fastembed
-    #   pdf2image
     #   pytesseract
 pluggy==1.7.0
     # via pytest

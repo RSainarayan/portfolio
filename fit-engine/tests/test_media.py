@@ -161,6 +161,18 @@ async def test_image_decompression_bomb_is_metadata_only(
     assert await chunk_rows(database_url, doc_id) == []
 
 
+def test_size_check_happens_before_decoding(monkeypatch: pytest.MonkeyPatch) -> None:
+    from PIL import Image
+
+    def boom(self: Any) -> None:
+        raise AssertionError("pixels were decoded before the size check")
+
+    data = make_text_image(None, size=(500, 500))
+    monkeypatch.setattr(Image.Image, "load", boom)
+    with pytest.raises(ocr.ImageTooLargeError):
+        ocr.ocr_image_text(data, max_pixels=1000, deadline=time.monotonic() + 5)
+
+
 def test_pixel_guard_does_not_change_global_pillow_limit() -> None:
     from PIL import Image
 
@@ -221,9 +233,9 @@ async def test_only_pages_without_a_text_layer_are_ocrd(
     rendered: list[int] = []
     real = ocr.render_page
 
-    def spy(data: bytes, page: int, **kw: Any) -> Any:
+    def spy(pdf_path: str, page: int, **kw: Any) -> Any:
         rendered.append(page)
-        return real(data, page, **kw)
+        return real(pdf_path, page, **kw)
 
     monkeypatch.setattr(ocr, "render_page", spy)
     ctx = make_ctx(settings)
@@ -264,7 +276,7 @@ async def test_ocr_respects_the_page_cap(
 ) -> None:
     rendered: list[int] = []
 
-    def fake_render(data: bytes, page: int, **kw: Any) -> Any:
+    def fake_render(pdf_path: str, page: int, **kw: Any) -> Any:
         rendered.append(page)
         return None
 
@@ -281,6 +293,7 @@ async def test_missing_tesseract_leaves_pdf_metadata_only(
     monkeypatch.setattr(ocr.shutil, "which", lambda name: None)
     ctx = make_ctx(settings)
     assert await ocr.ocr_pages(ctx, Document(), b"%PDF", [1]) == []
+
     result = await _extract_image(settings, make_text_image(None))
     assert result.status is DocumentStatus.METADATA_ONLY
     assert result.detail == "OCR is not available"
@@ -427,9 +440,8 @@ async def test_transcription_timeout_cancels_the_thread(settings: Settings) -> N
         def transcribe(
             self, data: bytes, ext: str, cancel: threading.Event
         ) -> list[TranscriptSegment]:
-            while not cancel.wait(0.01):
-                pass
-            seen.set()
+            if cancel.wait(5):  # bounded: a regression fails instead of hanging
+                seen.set()
             return []
 
     on = settings.model_copy(update={"transcripts_enabled": True})
@@ -499,3 +511,96 @@ def test_transcripts_extra_is_pinned_and_optional() -> None:
     assert extra and all("==" in e for e in extra)
     assert not any("faster-whisper" in d for d in cfg["project"]["dependencies"])
     assert "faster-whisper" not in (PROJECT_ROOT / "requirements.lock").read_text()
+
+
+# --- bounded pdftoppm ---------------------------------------------------------------
+
+
+def _fake_pdftoppm(tmp_path: Any, script: str) -> str:
+    exe = tmp_path / "pdftoppm"
+    exe.write_text("#!/bin/sh\n" + script)
+    exe.chmod(0o755)
+    return str(exe)
+
+
+def test_pdftoppm_is_killed_at_the_deadline(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    marker = tmp_path / "survived"
+    exe = _fake_pdftoppm(tmp_path, f"sleep 5\ntouch {marker}\n")
+    monkeypatch.setattr(ocr.shutil, "which", lambda name: exe)
+    started = time.monotonic()
+    with pytest.raises(TimeoutError):
+        ocr.render_page(
+            "/nonexistent.pdf",
+            1,
+            max_side_px=100,
+            deadline=time.monotonic() + 0.3,
+            max_pixels=1_000_000,
+        )
+    assert time.monotonic() - started < 2
+    time.sleep(0.2)
+    assert not marker.exists()
+
+
+def test_pdftoppm_failure_skips_the_page(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    exe = _fake_pdftoppm(tmp_path, "exit 1\n")
+    monkeypatch.setattr(ocr.shutil, "which", lambda name: exe)
+    assert (
+        ocr.render_page(
+            "/x.pdf", 1, max_side_px=100, deadline=time.monotonic() + 5, max_pixels=10**6
+        )
+        is None
+    )
+
+
+async def test_pdf_is_written_once_and_cleaned_up(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    paths: list[str] = []
+
+    def fake_render(pdf_path: str, page: int, **kw: Any) -> Any:
+        import os
+
+        assert os.path.exists(pdf_path)
+        paths.append(pdf_path)
+
+    monkeypatch.setattr(ocr, "render_page", fake_render)
+    await ocr.ocr_pages(make_ctx(settings), Document(), b"%PDF-1.4 x", [1, 2, 3])
+    import os
+
+    assert len(set(paths)) == 1 and len(paths) == 3
+    assert not await asyncio.to_thread(os.path.exists, paths[0])
+
+
+async def test_tesseract_error_skips_the_page_not_the_document(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    import pytesseract
+    from PIL import Image
+
+    calls = {"n": 0}
+
+    def flaky(img: Any, **kw: Any) -> str:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise pytesseract.TesseractError(1, "bad page")
+        return "Senior Python Engineer"
+
+    monkeypatch.setattr(pytesseract, "image_to_string", flaky)
+    monkeypatch.setattr(ocr, "tesseract_available", lambda: True)
+    monkeypatch.setattr(ocr, "render_page", lambda *a, **k: Image.new("RGB", (10, 10), "white"))
+    chunks = await ocr.ocr_pages(make_ctx(settings), Document(), b"%PDF-1.4 x", [1, 2])
+    assert [c.locator["page_number"] for c in chunks] == [2]
+
+
+async def test_tesseract_error_on_an_image_is_metadata_only(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    import pytesseract
+
+    def bad(img: Any, **kw: Any) -> str:
+        raise pytesseract.TesseractError(1, "bad image")
+
+    monkeypatch.setattr(pytesseract, "image_to_string", bad)
+    monkeypatch.setattr(ocr, "tesseract_available", lambda: True)
+    result = await _extract_image(settings, make_text_image(None))
+    assert result.status is DocumentStatus.METADATA_ONLY

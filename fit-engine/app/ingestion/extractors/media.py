@@ -185,6 +185,8 @@ class MediaExtractor:
             return _metadata_only("Image could not be read")
         except ocr.OcrUnavailableError:
             return _metadata_only("OCR is not available")
+        except ocr.OcrFailedError:
+            return _metadata_only("Image could not be read")
         chunks = chunk(
             text,
             provenance={"page_number": 1},

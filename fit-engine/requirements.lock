@@ -94,15 +94,12 @@ packaging==26.3
     #   huggingface-hub
     #   onnxruntime
     #   pytesseract
-pdf2image==1.17.0
-    # via fit-engine (pyproject.toml)
 pgvector==0.5.1
     # via fit-engine (pyproject.toml)
 pillow==13.0.0
     # via
     #   fit-engine (pyproject.toml)
     #   fastembed
-    #   pdf2image
     #   pytesseract
 protobuf==7.36.2
     # via onnxruntime

@@ -1,7 +1,7 @@
 """OCR for images and for PDF pages without a text layer.
 
 `pytesseract` drives the system `tesseract` binary; scanned PDF pages are
-rendered with `pdf2image` (poppler's `pdftoppm`). Everything here is blocking,
+rendered by calling poppler's `pdftoppm` directly. Everything here is blocking,
 so async callers run it through `asyncio.to_thread`. A shared deadline
 (`time.monotonic()` based) is handed to every subprocess call, so a thread that
 outlives an `asyncio` timeout still stops on its own: tesseract and poppler are
@@ -15,7 +15,10 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
+import os
 import shutil
+import subprocess
+import tempfile
 import time
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
@@ -50,6 +53,10 @@ class ImageTooLargeError(OcrError):
 
 class ImageUnreadableError(OcrError):
     """The bytes are not an image Pillow can decode."""
+
+
+class OcrFailedError(OcrError):
+    """Tesseract could not process this image (skip it, keep the document)."""
 
 
 def tesseract_available() -> bool:
@@ -97,6 +104,8 @@ def recognise(img: Image.Image, *, deadline: float, languages: str = "eng") -> s
         )
     except pytesseract.TesseractNotFoundError as exc:
         raise OcrUnavailableError("tesseract binary not found") from exc
+    except pytesseract.TesseractError as exc:
+        raise OcrFailedError(type(exc).__name__) from exc
     except RuntimeError as exc:  # pytesseract signals its subprocess timeout this way
         if "timeout" in str(exc).lower():
             raise TimeoutError("tesseract timed out") from exc
@@ -112,44 +121,58 @@ def ocr_image_text(data: bytes, *, max_pixels: int, deadline: float, languages: 
 
 
 def render_page(
-    data: bytes, page: int, *, max_side_px: int, deadline: float, max_pixels: int
+    pdf_path: str, page: int, *, max_side_px: int, deadline: float, max_pixels: int
 ) -> Image.Image | None:
-    """One 1-based PDF page as an image, longest side scaled to `max_side_px`
-    (so a huge MediaBox cannot blow up memory). None if poppler cannot render it."""
-    from pdf2image import convert_from_bytes
-    from pdf2image.exceptions import (
-        PDFInfoNotInstalledError,
-        PDFPageCountError,
-        PDFPopplerTimeoutError,
-        PDFSyntaxError,
-    )
+    """One 1-based page of the PDF file at `pdf_path` as an image, longest side
+    scaled to `max_side_px` (so a huge MediaBox cannot blow up memory).
 
-    try:
-        images = convert_from_bytes(
-            data,
-            first_page=page,
-            last_page=page,
-            size=max_side_px,
-            fmt="png",
-            timeout=max(int(_remaining(deadline)) + 1, 1),
-        )
-    except PDFPopplerTimeoutError as exc:
-        raise TimeoutError("poppler timed out") from exc
-    except PDFInfoNotInstalledError as exc:
-        raise OcrUnavailableError("poppler is not installed") from exc
-    except (PDFPageCountError, PDFSyntaxError, OSError):
-        return None
-    if not images:
-        return None
-    img: Image.Image = images[0]
-    if img.width * img.height > max_pixels:
-        return None
-    return img
+    Calls `pdftoppm` directly (no shell, no `pdfinfo`) with the remaining
+    deadline as the subprocess timeout; `subprocess.run` kills it on expiry.
+    None if poppler cannot render the page."""
+    exe = shutil.which("pdftoppm")
+    if exe is None:
+        raise OcrUnavailableError("poppler is not installed")
+    with tempfile.TemporaryDirectory(prefix="fit-ocr-") as out_dir:
+        prefix = os.path.join(out_dir, "page")
+        try:
+            proc = subprocess.run(  # noqa: S603  # fixed argv, no shell
+                [
+                    exe,
+                    "-f",
+                    str(page),
+                    "-l",
+                    str(page),
+                    "-scale-to",
+                    str(max_side_px),
+                    "-png",
+                    "-singlefile",
+                    pdf_path,
+                    prefix,
+                ],
+                capture_output=True,
+                timeout=_remaining(deadline),
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise TimeoutError("pdftoppm timed out") from exc
+        out_file = prefix + ".png"
+        if proc.returncode != 0 or not os.path.exists(out_file):
+            return None
+        from PIL import Image
+
+        try:
+            img = Image.open(out_file)
+            if img.width * img.height > max_pixels:
+                return None
+            img.load()
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return None
+        return img
 
 
-def _ocr_page_text(data: bytes, page: int, *, settings: Any, deadline: float) -> str:
+def _ocr_page_text(pdf_path: str, page: int, *, settings: Any, deadline: float) -> str:
     img = render_page(
-        data,
+        pdf_path,
         page,
         max_side_px=settings.ocr_render_max_side_px,
         deadline=deadline,
@@ -179,22 +202,31 @@ async def ocr_pages(
         return []
     deadline = time.monotonic() + settings.extraction_timeout_seconds
     chunks: list[ChunkIn] = []
-    for page in pages:
-        try:
-            text = await asyncio.to_thread(
-                _ocr_page_text, data, page, settings=settings, deadline=deadline
+    # The PDF goes to disk once per document; each page is a bounded pdftoppm call.
+    with tempfile.TemporaryDirectory(prefix="fit-ocr-src-") as src_dir:
+        pdf_path = os.path.join(src_dir, "doc.pdf")
+        await asyncio.to_thread(_write_file, pdf_path, data)
+        for page in pages:
+            try:
+                text = await asyncio.to_thread(
+                    _ocr_page_text, pdf_path, page, settings=settings, deadline=deadline
+                )
+            except OcrUnavailableError:
+                logger.warning("ocr skipped: poppler not installed", extra={"doc_id": str(doc.id)})
+                return []
+            except OcrError:
+                continue
+            chunks.extend(
+                chunk(
+                    text,
+                    provenance={"page_number": page},
+                    max_tokens=settings.chunk_max_words,
+                    overlap=settings.chunk_overlap_words,
+                )
             )
-        except OcrUnavailableError:
-            logger.warning("ocr skipped: poppler not installed", extra={"doc_id": str(doc.id)})
-            return []
-        except OcrError:
-            continue
-        chunks.extend(
-            chunk(
-                text,
-                provenance={"page_number": page},
-                max_tokens=settings.chunk_max_words,
-                overlap=settings.chunk_overlap_words,
-            )
-        )
     return chunks
+
+
+def _write_file(path: str, data: bytes) -> None:
+    with open(path, "wb") as fh:
+        fh.write(data)
