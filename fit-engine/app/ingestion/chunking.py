@@ -17,6 +17,10 @@ from typing import Any
 
 from app.ingestion.types import ChunkIn
 
+# bge-small-en-v1.5 reads 512 model tokens; ~350 English words stay inside that.
+DEFAULT_MAX_TOKENS = 350
+DEFAULT_OVERLAP = 50
+
 _PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
 
 
@@ -30,7 +34,11 @@ def _paragraphs(text: str) -> list[list[str]]:
 
 
 def chunk(
-    text: str, *, provenance: dict[str, Any], max_tokens: int = 800, overlap: int = 100
+    text: str,
+    *,
+    provenance: dict[str, Any],
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+    overlap: int = DEFAULT_OVERLAP,
 ) -> list[ChunkIn]:
     """Chunks of at most `max_tokens` words, each carrying a copy of `provenance`."""
     if max_tokens <= 0 or overlap < 0 or overlap >= max_tokens:
@@ -81,7 +89,10 @@ def chunk(
 
 
 def chunk_segments(
-    segments: list[tuple[str, dict[str, Any]]], *, max_tokens: int = 800, overlap: int = 100
+    segments: list[tuple[str, dict[str, Any]]],
+    *,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+    overlap: int = DEFAULT_OVERLAP,
 ) -> list[ChunkIn]:
     """`chunk` over (text, provenance) segments, in order."""
     out: list[ChunkIn] = []

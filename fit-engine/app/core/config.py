@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     embedder: Literal["fastembed", "fake"] = "fastembed"
     # Where fastembed keeps the downloaded model (a volume in docker compose).
     embedding_cache_dir: str = "data/models"
+    # Chunk window in words; ~350 words fit bge-small's 512-token input.
+    chunk_max_words: int = Field(default=350, gt=0)
+    chunk_overlap_words: int = Field(default=50, ge=0)
     embedding_batch_size: int = Field(default=32, gt=0)
 
     # --- candidate CV -------------------------------------------------------------

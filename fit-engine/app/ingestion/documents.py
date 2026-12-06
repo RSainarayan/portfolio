@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Document, DocumentRole, DocumentStatus, TabularTable
 from app.ingestion import queue
-from app.ingestion.candidate import activate_cv
+from app.ingestion.candidate import activate_cv, cv_stamp
 from app.storage.base import ObjectStorage, object_key
 
 logger = logging.getLogger("app.ingestion.documents")
@@ -112,6 +112,7 @@ async def store_upload(
                 status=DocumentStatus.UPLOADED,
                 role=role,
                 conversation_id=conversation_id,
+                doc_metadata=cv_stamp() if role == DocumentRole.CV else {},
             )
             .on_conflict_do_nothing(index_elements=["tenant_id", "file_hash"])
             .returning(Document.id)
@@ -159,6 +160,7 @@ async def _reuse_existing(
             await activate_cv(db, doc.tenant_id, doc.id)
         else:
             doc.role = DocumentRole.CV  # the worker activates it once INDEXED
+            doc.doc_metadata = {**(doc.doc_metadata or {}), **cv_stamp()}
         changed = True
     if changed:
         await db.commit()

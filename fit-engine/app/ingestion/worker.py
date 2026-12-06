@@ -2,8 +2,8 @@
 
 Loop: claim a job -> (superseded? complete, document untouched) -> document
 PROCESSING -> classify -> route to an extractor ->
-``asyncio.wait_for(extract, extraction_timeout)`` -> embed chunks (thread, same
-timeout) -> persist chunks/vectors/tables (+ promote an INDEXED role=cv
+extract + embed under one `extraction_timeout` deadline (embedding in a
+thread) -> persist chunks/vectors/tables (+ promote an INDEXED role=cv
 document to active CV) -> complete (one transaction). Any error is a failed attempt (retried with
 backoff, dead after ``max_attempts``); nothing an extractor does can stop the
 loop. SIGTERM/SIGINT: finish the current job, then exit.
@@ -32,7 +32,7 @@ from app.core.logging import configure_logging
 from app.db.models import Document, DocumentRole, DocumentStatus, IngestionJob
 from app.db.session import create_engine, create_sessionmaker
 from app.ingestion import queue
-from app.ingestion.candidate import activate_cv
+from app.ingestion.candidate import activate_cv, may_displace_active_cv, requested_at_of
 from app.ingestion.classifier import classify
 from app.ingestion.indexing import replace_chunks
 from app.ingestion.registry import ExtractorRegistry, default_registry
@@ -169,17 +169,20 @@ class Worker:
             db=db,
             settings=self.settings,
         )
-        timeout = self.settings.extraction_timeout_seconds
-        result = await asyncio.wait_for(extractor.extract(ctx, doc, data), timeout=timeout)
-        # Embedded before anything is written, in a thread, under the same limit.
-        vectors = await asyncio.wait_for(
-            embed_texts(self.embedder, [c.text for c in result.chunks]), timeout=timeout
-        )
+        # One deadline for extract + embed together (the thread keeps running
+        # after a timeout, but the job fails and is retried).
+        async with asyncio.timeout(self.settings.extraction_timeout_seconds):
+            result = await extractor.extract(ctx, doc, data)
+            vectors = await embed_texts(self.embedder, [c.text for c in result.chunks])
         await persist_result(
             ctx, doc, result, self.table_sink, vectors=vectors, vector_store=self.vector_store
         )
-        if doc.role == DocumentRole.CV and result.status == DocumentStatus.INDEXED:
-            await activate_cv(db, doc.tenant_id, doc.id)
+        if (
+            doc.role == DocumentRole.CV
+            and result.status == DocumentStatus.INDEXED
+            and await may_displace_active_cv(db, doc)
+        ):
+            await activate_cv(db, doc.tenant_id, doc.id, requested_at=requested_at_of(doc))
         status = result.status.value
         if not await queue.complete(db, job):
             return {"status": "lease_lost"}

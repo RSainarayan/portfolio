@@ -15,6 +15,7 @@ import re
 import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from app.db.models import DocumentStatus
@@ -229,9 +230,7 @@ class TextDocExtractor:
         if doc.modality == "pdf":
             parsed = await asyncio.to_thread(_parse_pdf, data, settings.max_pdf_pages)
         elif doc.modality == "docx":
-            parsed = await asyncio.to_thread(
-                _parse_docx, data, settings.max_zip_decompressed_bytes
-            )
+            parsed = await asyncio.to_thread(_parse_docx, data, settings.max_zip_decompressed_bytes)
         else:
             parsed = await asyncio.to_thread(_parse_text, data, mime)
 
@@ -242,7 +241,14 @@ class TextDocExtractor:
                 metadata=parsed.metadata,
             )
 
-        chunks = await asyncio.to_thread(chunk_segments, parsed.segments)
+        chunks = await asyncio.to_thread(
+            partial(
+                chunk_segments,
+                parsed.segments,
+                max_tokens=settings.chunk_max_words,
+                overlap=settings.chunk_overlap_words,
+            )
+        )
         metadata = dict(parsed.metadata)
         details = list(parsed.details)
         if doc.modality == "pdf":

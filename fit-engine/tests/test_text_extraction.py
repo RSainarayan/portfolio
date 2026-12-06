@@ -697,3 +697,116 @@ def test_compose_worker_grace_period_and_model_volume() -> None:
     assert "models:/srv/data/models" in compose
     assert "EMBEDDING_CACHE_DIR: /srv/data/models" in compose
 
+
+
+# --- Fix round 1: chunk window, CV activation, shared deadline ---------------------------
+
+
+def test_default_chunk_window_fits_the_embedding_model() -> None:
+    assert Settings().chunk_max_words == 350
+    assert Settings().chunk_overlap_words == 50
+    sections = [
+        (
+            "\n\n".join(" ".join(f"s{s}p{p}w{i}" for i in range(120)) for p in range(15)),
+            {"section": f"S{s}"},
+        )
+        for s in range(3)
+    ]
+    from app.ingestion.chunking import chunk_segments
+
+    out = chunk_segments(sections)
+    assert len(out) > 6
+    assert all(len(c.text.split()) <= 350 for c in out)
+    assert {c.locator["section"] for c in out} == {"S0", "S1", "S2"}
+    same = [c for c in out if c.locator["section"] == "S0"]
+    for prev, nxt in itertools.pairwise(same):
+        assert prev.text.split()[-50:] == nxt.text.split()[:50]
+    # One long paragraph: windows advance by 350 - 50 words.
+    long_one = chunk(" ".join(f"w{i}" for i in range(1000)), provenance={})
+    assert [len(c.text.split()) for c in long_one] == [350, 350, 350, 100]
+    assert long_one[1].text.split()[:50] == long_one[0].text.split()[-50:]
+
+
+async def test_non_cv_upload_does_not_displace_the_active_cv(
+    client: httpx.AsyncClient,
+    database_url: str,
+    maker: async_sessionmaker[AsyncSession],
+    storage: ObjectStorage,
+    settings: Settings,
+    tenant: tuple[uuid.UUID, str],
+) -> None:
+    tenant_id, key = tenant
+    async with maker() as db:
+        ctx = ToolContext(tenant_id=tenant_id, request_id="t", db=db, settings=settings)
+        default = await load_default_cv(ctx, DEFAULT_CV)
+    worker = text_worker(maker, storage, settings)
+    await ingest(client, worker, key, b"A synthetic job posting.", "jd.txt", "text/plain",
+                 role="job_description")
+    active = await db_fetch(database_url, "SELECT active_cv_id FROM tenants WHERE id = $1",
+                            tenant_id)
+    assert active[0]["active_cv_id"] == default.id
+
+
+async def test_older_cv_upload_cannot_displace_a_newer_active_cv(
+    client: httpx.AsyncClient,
+    database_url: str,
+    maker: async_sessionmaker[AsyncSession],
+    storage: ObjectStorage,
+    settings: Settings,
+    tenant: tuple[uuid.UUID, str],
+) -> None:
+    tenant_id, key = tenant
+    worker = text_worker(maker, storage, settings)
+    older = await ingest(client, worker, key, b"Synthetic CV, older upload.", "a.txt",
+                         "text/plain", role="cv")
+    newer = await ingest(client, worker, key, b"Synthetic CV, newer upload.", "b.txt",
+                         "text/plain", role="cv")
+    sql = "SELECT active_cv_id FROM tenants WHERE id = $1"
+    assert (await db_fetch(database_url, sql, tenant_id))[0]["active_cv_id"] == newer
+    # The older document's job runs again after the newer one was activated.
+    await db_exec(database_url, "UPDATE ingestion_jobs SET status = 'queued', attempts = 0"
+                  " WHERE doc_id = $1", older)
+    assert await drain(worker) == 1
+    assert (await doc_row(database_url, older))["status"] == "INDEXED"
+    assert (await db_fetch(database_url, sql, tenant_id))[0]["active_cv_id"] == newer
+
+
+class _SlowEmbedder(FakeEmbedder):
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        import time
+
+        time.sleep(0.4)
+        return super().embed(texts)
+
+
+class _SlowExtractor(TextDocExtractor):
+    async def extract(self, ctx: ToolContext, doc: Document, data: bytes) -> Any:
+        import asyncio
+
+        await asyncio.sleep(0.4)
+        return await super().extract(ctx, doc, data)
+
+
+async def test_extract_and_embed_share_one_deadline(
+    client: httpx.AsyncClient,
+    database_url: str,
+    maker: async_sessionmaker[AsyncSession],
+    storage: ObjectStorage,
+    settings: Settings,
+    tenant: tuple[uuid.UUID, str],
+) -> None:
+    import time
+
+    _, key = tenant
+    tight = settings.model_copy(update={"extraction_timeout_seconds": 0.6})
+    worker = text_worker(maker, storage, tight, _SlowExtractor())
+    worker.embedder = _SlowEmbedder()  # 0.4 s + 0.4 s: each fits 0.6 s, together not
+    r = await upload(client, key, b"A synthetic posting about deadlines.")
+    doc_id = uuid.UUID(r.json()["id"])
+    started = time.perf_counter()
+    assert await worker.run_once() is True
+    assert time.perf_counter() - started < 0.78
+    jobs = await db_fetch(database_url, "SELECT status, last_error FROM ingestion_jobs")
+    assert jobs[0]["status"] == "failed"
+    assert jobs[0]["last_error"] and "Timeout" in jobs[0]["last_error"]
+    assert (await doc_row(database_url, doc_id))["status"] != "INDEXED"

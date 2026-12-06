@@ -20,11 +20,12 @@ import json
 import logging
 import time
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import cast, select, update
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.context import ToolContext
@@ -48,15 +49,58 @@ async def get_active_cv_id(ctx: ToolContext) -> uuid.UUID | None:
     return await ctx.db.scalar(select(Tenant.active_cv_id).where(Tenant.id == ctx.tenant_id))
 
 
-async def activate_cv(db: AsyncSession, tenant_id: uuid.UUID, doc_id: uuid.UUID) -> None:
+CV_REQUESTED_AT = "cv_requested_at"
+
+
+def cv_stamp(requested_at: datetime | None = None) -> dict[str, str]:
+    """Metadata marking when a document was asked to become the CV."""
+    return {CV_REQUESTED_AT: (requested_at or datetime.now(UTC)).isoformat()}
+
+
+def requested_at_of(doc: Document) -> datetime | None:
+    raw = (doc.doc_metadata or {}).get(CV_REQUESTED_AT)
+    try:
+        return datetime.fromisoformat(raw) if isinstance(raw, str) else None
+    except ValueError:
+        return None
+
+
+async def may_displace_active_cv(db: AsyncSession, doc: Document) -> bool:
+    """Newest request wins: `doc` (asked to be the CV, stamped at upload or
+    promotion) may become active unless the current active CV was requested
+    later. An unstamped document never activates itself."""
+    mine = requested_at_of(doc)
+    if mine is None:
+        return False
+    active_id = await db.scalar(select(Tenant.active_cv_id).where(Tenant.id == doc.tenant_id))
+    if active_id is None or active_id == doc.id:
+        return True
+    active = await db.get(Document, active_id)
+    if active is None:
+        return True
+    theirs = requested_at_of(active) or active.created_at
+    return theirs <= mine
+
+
+async def activate_cv(
+    db: AsyncSession,
+    tenant_id: uuid.UUID,
+    doc_id: uuid.UUID,
+    *,
+    requested_at: datetime | None = None,
+) -> None:
     """Make the tenant's document `doc_id` its active CV (role becomes cv).
 
+    Stamps `cv_requested_at` (now, unless given) for newest-wins comparisons.
     Raises LookupError if the tenant has no such document. No commit.
     """
     found = await db.scalar(
         update(Document)
         .where(Document.id == doc_id, Document.tenant_id == tenant_id)
-        .values(role=DocumentRole.CV)
+        .values(
+            role=DocumentRole.CV,
+            doc_metadata=Document.doc_metadata.op("||")(cast(cv_stamp(requested_at), JSONB)),
+        )
         .returning(Document.id)
         .execution_options(synchronize_session="fetch")
     )
