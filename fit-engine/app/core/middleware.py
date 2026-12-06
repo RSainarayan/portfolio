@@ -9,7 +9,7 @@ import uuid
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.core.logging import bind_request
+from app.core.logging import bind_request, reset_request
 
 logger = logging.getLogger("app.access")
 
@@ -25,7 +25,7 @@ class RequestContextMiddleware:
 
         # Always server-generated: client-supplied ids are not trusted in logs.
         request_id = uuid.uuid4().hex
-        bind_request(request_id)
+        token = bind_request(request_id)
         scope.setdefault("state", {})["request_id"] = request_id
         started = time.perf_counter()
         status_code = 500
@@ -40,13 +40,16 @@ class RequestContextMiddleware:
         try:
             await self.app(scope, receive, send_wrapper)
         finally:
-            # Path only: no query string, headers or body.
-            logger.info(
-                "request",
-                extra={
-                    "method": scope["method"],
-                    "path": scope["path"],
-                    "status": status_code,
-                    "duration_ms": round((time.perf_counter() - started) * 1000, 2),
-                },
-            )
+            try:
+                # Path only: no query string, headers or body.
+                logger.info(
+                    "request",
+                    extra={
+                        "method": scope["method"],
+                        "path": scope["path"],
+                        "status": status_code,
+                        "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                    },
+                )
+            finally:
+                reset_request(token)

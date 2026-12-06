@@ -5,6 +5,8 @@ name: fit-engine
 
 x-app-env: &app-env
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fit}:${POSTGRES_PASSWORD:-fit-local-dev-only}@db:5432/${POSTGRES_DB:-fit_engine}
+  # api and worker share the uploaded files through the `storage` volume.
+  STORAGE_ROOT: /srv/data/storage
 
 services:
   db:
@@ -28,6 +30,8 @@ services:
       - path: .env
         required: false
     environment: *app-env
+    volumes:
+      - storage:/srv/data/storage
     # Migrations run before the server starts (see the Dockerfile CMD).
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log"]
     ports:
@@ -49,6 +53,8 @@ services:
       - path: .env
         required: false
     environment: *app-env
+    volumes:
+      - storage:/srv/data/storage
     command: ["python", "-m", "app.ingestion.worker"]
     depends_on:
       # Waiting for a healthy api means migrations have been applied.
@@ -60,3 +66,4 @@ services:
 
 volumes:
   pgdata:
+  storage:

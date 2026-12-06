@@ -24,9 +24,22 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", frozen=True)
 
     # --- runtime ---------------------------------------------------------------
-    database_url: str = "postgresql+asyncpg://fit:fit@localhost:5432/fit_engine"
+    database_url: str = "postgresql+asyncpg://fit:fit-local-dev-only@localhost:5432/fit_engine"
     log_level: str = "INFO"
     db_pool_size: int = Field(default=5, ge=1)
+
+    # --- object storage ------------------------------------------------------------
+    storage_backend: Literal["local", "s3"] = "local"
+    storage_root: str = "data/storage"
+    # S3-compatible (AWS S3, MinIO). Credentials come from the standard AWS_*
+    # environment variables / instance role, never from this file.
+    s3_bucket: str | None = None
+    s3_endpoint_url: str | None = None
+    s3_region: str | None = None
+
+    # --- ingestion worker ------------------------------------------------------------
+    job_lease_seconds: int = Field(default=120, gt=0)
+    worker_poll_seconds: float = Field(default=1.0, gt=0)
 
     # --- auth --------------------------------------------------------------------
     demo_api_key: SecretStr | None = None
@@ -76,6 +89,8 @@ def validate_for_startup(settings: Settings) -> None:
             )
         if len(value) < MIN_API_KEY_LENGTH:
             raise ConfigError(f"DEMO_API_KEY must be at least {MIN_API_KEY_LENGTH} characters")
+    if settings.storage_backend == "s3" and not settings.s3_bucket:
+        raise ConfigError("STORAGE_BACKEND=s3 needs S3_BUCKET")
     if settings.vector_store == "vectorize" and not (
         settings.cf_account_id and settings.cf_api_token and settings.cf_vectorize_index
     ):

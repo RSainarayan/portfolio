@@ -10,9 +10,17 @@ anyio==4.16.0
     #   starlette
 asyncpg==0.32.0
     # via fit-engine (pyproject.toml)
+boto3==1.44.9
+    # via fit-engine (pyproject.toml)
+botocore==1.44.9
+    # via
+    #   boto3
+    #   s3transfer
 click==8.5.1
     # via uvicorn
 fastapi==0.165.0
+    # via fit-engine (pyproject.toml)
+filetype==1.2.0
     # via fit-engine (pyproject.toml)
 greenlet==3.5.6
     # via
@@ -22,6 +30,10 @@ h11==0.16.0
     # via uvicorn
 idna==3.20
     # via anyio
+jmespath==1.1.0
+    # via
+    #   boto3
+    #   botocore
 mako==1.4.3
     # via alembic
 markupsafe==3.0.4
@@ -39,8 +51,16 @@ pydantic-core==2.50.5
     # via pydantic
 pydantic-settings==2.16.3
     # via fit-engine (pyproject.toml)
+python-dateutil==2.9.0.post0
+    # via botocore
 python-dotenv==1.2.4
     # via pydantic-settings
+python-multipart==0.0.34
+    # via fit-engine (pyproject.toml)
+s3transfer==0.19.3
+    # via boto3
+six==1.17.0
+    # via python-dateutil
 sqlalchemy==2.1.9
     # via
     #   fit-engine (pyproject.toml)
@@ -64,5 +84,7 @@ typing-inspection==0.4.5
     #   fastapi
     #   pydantic
     #   pydantic-settings
+urllib3==2.8.0
+    # via botocore
 uvicorn==0.54.0
     # via fit-engine (pyproject.toml)

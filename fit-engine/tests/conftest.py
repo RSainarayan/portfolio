@@ -99,11 +99,13 @@ def demo_key() -> str:
 
 
 @pytest.fixture
-def settings(database_url: str, demo_key: str) -> Settings:
+def settings(database_url: str, demo_key: str, tmp_path: Path) -> Settings:
     return Settings(
         _env_file=None,  # type: ignore[call-arg]
         database_url=database_url,
         demo_api_key=SecretStr(demo_key),
+        storage_backend="local",
+        storage_root=str(tmp_path / "storage"),
     )
 
 

@@ -9,13 +9,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /srv
 
 # Fully pinned dependency set (direct + transitive) first, for layer caching.
-COPY requirements.lock ./
-RUN pip install -r requirements.lock
+COPY requirements.lock requirements-build.lock ./
+RUN pip install -r requirements.lock \
+    && pip install -r requirements-build.lock
 
 COPY pyproject.toml README.md LICENSE alembic.ini ./
 COPY app ./app
-RUN pip install --no-deps . \
+# No build isolation: the pinned hatchling above is used, nothing unpinned is fetched.
+RUN pip install --no-deps --no-build-isolation . \
     && useradd --system --uid 10001 --home-dir /srv fit \
+    && mkdir -p /srv/data/storage \
     && chown -R fit /srv
 
 USER fit

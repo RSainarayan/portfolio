@@ -51,6 +51,12 @@ class JobStatus(StrEnum):
     DEAD = "dead"
 
 
+class DocumentRole(StrEnum):
+    CV = "cv"
+    JOB_DESCRIPTION = "job_description"
+    OTHER = "other"
+
+
 class MessageRole(StrEnum):
     USER = "user"
     ASSISTANT = "assistant"
@@ -120,12 +126,29 @@ class Document(Base):
         index=True,
     )
     status_detail: Mapped[str | None] = mapped_column(Text)
+    role: Mapped[DocumentRole] = mapped_column(
+        _str_enum(DocumentRole, "document_role"),
+        default=DocumentRole.OTHER,
+        server_default=DocumentRole.OTHER.value,
+    )
+    # Set when the file was attached in a chat; kept if the conversation goes.
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    # Detected by the classifier when the worker picks the file up.
+    modality: Mapped[str | None] = mapped_column(String(16))
     doc_kind: Mapped[str | None] = mapped_column(String(64))
     doc_metadata: Mapped[dict[str, Any]] = mapped_column(
         "metadata", JSONB, default=dict, server_default=sa_text("'{}'::jsonb")
     )
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
+
+    # Same bytes, same tenant -> the same document (duplicate uploads dedupe).
+    __table_args__ = (UniqueConstraint("tenant_id", "file_hash"),)
 
 
 class Conversation(Base):

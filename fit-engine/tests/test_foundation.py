@@ -69,7 +69,7 @@ async def test_migration_upgrade_and_downgrade(empty_database_url: str) -> None:
     conn = await asyncpg.connect(_asyncpg_dsn(empty_database_url))
     try:
         version = await conn.fetchval("SELECT version_num FROM alembic_version")
-        assert version == "0001_initial"
+        assert version == "0002_document_ingestion"
         col = await conn.fetchrow(
             """SELECT format_type(a.atttypid, a.atttypmod) AS t, a.attnotnull AS nn
                FROM pg_attribute a WHERE a.attrelid = 'content_chunks'::regclass
@@ -300,3 +300,54 @@ async def test_tool_context_fields(app: FastAPI, settings: Settings) -> None:
         assert ctx.tenant_id == tid
         with pytest.raises(AttributeError):
             ctx.tenant_id = uuid.uuid4()  # type: ignore[misc]
+
+
+# --- Task 2 review carry-overs ------------------------------------------------
+
+
+async def test_sql_errors_hide_bound_parameters(settings: Settings) -> None:
+    from sqlalchemy import text
+
+    from app.db.session import create_engine
+
+    engine = create_engine(settings)
+    marker = "ROW-VALUE-MARKER-" + secrets.token_hex(4)
+    try:
+        async with engine.connect() as conn:
+            with pytest.raises(Exception) as excinfo:
+                await conn.execute(text("SELECT CAST(:v AS integer)"), {"v": marker})
+    finally:
+        await engine.dispose()
+    rendered = str(excinfo.value)
+    assert "hide_parameters=True" in rendered
+    assert f"'{marker}'" not in rendered.split("[SQL:")[-1]
+
+
+async def test_request_context_is_reset_after_request(client: httpx.AsyncClient) -> None:
+    from app.core.logging import current_log_context
+
+    assert current_log_context() is None
+    await client.get("/health")
+    assert current_log_context() is None
+
+
+def test_default_database_url_matches_env_example() -> None:
+    from tests.conftest import PROJECT_ROOT
+
+    default = Settings.model_fields["database_url"].default
+    assert ":fit-local-dev-only@" in default
+    text = (PROJECT_ROOT / ".env.example").read_text()
+    assert "POSTGRES_PASSWORD=fit-local-dev-only" in text
+
+
+def test_dockerfile_builds_without_unpinned_build_deps() -> None:
+    from tests.conftest import PROJECT_ROOT
+
+    dockerfile = (PROJECT_ROOT / "Dockerfile").read_text()
+    assert "pip install -r requirements-build.lock" in dockerfile
+    assert "pip install --no-deps --no-build-isolation ." in dockerfile
+    build_lock = (PROJECT_ROOT / "requirements-build.lock").read_text()
+    assert "hatchling==1.33.0" in build_lock
+    for line in build_lock.splitlines():
+        if line and not line.startswith((" ", "#")):
+            assert "==" in line, line

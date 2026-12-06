@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -32,10 +32,13 @@ _STANDARD_ATTRS = frozenset(
 ) | {"message", "asctime", "taskName", "color_message"}
 
 
-def bind_request(request_id: str) -> LogContext:
-    ctx = LogContext(request_id=request_id)
-    _context.set(ctx)
-    return ctx
+def bind_request(request_id: str) -> Token[LogContext | None]:
+    """Start a log context; pass the token to `reset_request` when done."""
+    return _context.set(LogContext(request_id=request_id))
+
+
+def reset_request(token: Token[LogContext | None]) -> None:
+    _context.reset(token)
 
 
 def current_log_context() -> LogContext | None:

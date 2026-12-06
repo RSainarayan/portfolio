@@ -10,12 +10,14 @@ from typing import Annotated
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 
+from app.api.routes.documents import router as documents_router
 from app.core.config import Settings, get_settings, validate_for_startup
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.security import current_tenant, seed_demo_tenant
 from app.db.models import Tenant
 from app.db.session import create_engine, create_sessionmaker
+from app.storage import build_storage
 
 logger = logging.getLogger("app")
 
@@ -38,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_engine(cfg)
         app.state.engine = engine
         app.state.sessionmaker = create_sessionmaker(engine)
+        app.state.storage = build_storage(cfg)
         try:
             if cfg.demo_api_key is None:
                 logger.warning("DEMO_API_KEY is not set; demo tenant not seeded")
@@ -61,6 +64,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def me(tenant: Annotated[Tenant, Depends(current_tenant)]) -> TenantOut:
         """Which tenant the bearer key belongs to (a cheap key check)."""
         return TenantOut(tenant_id=str(tenant.id), name=tenant.name)
+
+    app.include_router(documents_router)
 
     return app
 
