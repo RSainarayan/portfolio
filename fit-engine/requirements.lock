@@ -93,10 +93,17 @@ packaging==26.3
     # via
     #   huggingface-hub
     #   onnxruntime
+    #   pytesseract
+pdf2image==1.17.0
+    # via fit-engine (pyproject.toml)
 pgvector==0.5.1
     # via fit-engine (pyproject.toml)
 pillow==13.0.0
-    # via fastembed
+    # via
+    #   fit-engine (pyproject.toml)
+    #   fastembed
+    #   pdf2image
+    #   pytesseract
 protobuf==7.36.2
     # via onnxruntime
 py-rust-stemmers==0.1.8
@@ -111,6 +118,8 @@ pydantic-core==2.50.5
 pydantic-settings==2.16.3
     # via fit-engine (pyproject.toml)
 pypdf==7.1.1
+    # via fit-engine (pyproject.toml)
+pytesseract==0.3.13
     # via fit-engine (pyproject.toml)
 python-dateutil==2.9.0.post0
     # via botocore

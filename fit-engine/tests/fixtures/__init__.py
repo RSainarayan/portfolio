@@ -76,3 +76,40 @@ def pad_zip(data: bytes, member: str, size: int) -> bytes:
     with zipfile.ZipFile(buf, "a", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr(member, b"\0" * size)
     return buf.getvalue()
+
+
+def make_text_image(
+    text: str | None, *, fmt: str = "PNG", size: tuple[int, int] = (1500, 220)
+) -> bytes:
+    """A synthetic image with `text` drawn in a large font (blank when None)."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("RGB", size, "white")
+    if text:
+        ImageDraw.Draw(img).text((30, 60), text, fill="black", font=ImageFont.load_default(size=72))
+    buf = io.BytesIO()
+    img.save(buf, format=fmt)
+    return buf.getvalue()
+
+
+def make_scanned_pdf(pages: list[str | None]) -> bytes:
+    """A PDF whose pages are images only (no text layer), like a scan."""
+    from PIL import Image
+
+    images = [Image.open(io.BytesIO(make_text_image(text, size=(1700, 400)))) for text in pages]
+    buf = io.BytesIO()
+    images[0].save(buf, format="PDF", save_all=True, append_images=images[1:], resolution=200)
+    return buf.getvalue()
+
+
+def make_wav(seconds: float = 0.2, rate: int = 8000) -> bytes:
+    """A short silent WAV (the classifier sees real audio magic bytes)."""
+    import wave
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"\0\0" * int(seconds * rate))
+    return buf.getvalue()

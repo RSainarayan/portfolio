@@ -107,13 +107,20 @@ packaging==26.3
     # via
     #   huggingface-hub
     #   onnxruntime
+    #   pytesseract
     #   pytest
 pathspec==1.1.1
     # via mypy
+pdf2image==1.17.0
+    # via fit-engine (pyproject.toml)
 pgvector==0.5.1
     # via fit-engine (pyproject.toml)
 pillow==13.0.0
-    # via fastembed
+    # via
+    #   fit-engine (pyproject.toml)
+    #   fastembed
+    #   pdf2image
+    #   pytesseract
 pluggy==1.7.0
     # via pytest
 protobuf==7.36.2
@@ -132,6 +139,8 @@ pydantic-settings==2.16.3
 pygments==2.21.0
     # via pytest
 pypdf==7.1.1
+    # via fit-engine (pyproject.toml)
+pytesseract==0.3.13
     # via fit-engine (pyproject.toml)
 pytest==9.2.0
     # via

@@ -72,6 +72,18 @@ class Settings(BaseSettings):
     chunk_overlap_words: int = Field(default=50, ge=0)
     embedding_batch_size: int = Field(default=32, gt=0)
 
+    # --- OCR and transcripts -----------------------------------------------------
+    # Images above this many pixels are refused (decompression-bomb guard).
+    max_image_pixels: int = Field(default=40_000_000, gt=0)
+    # Scanned PDF pages are rendered with their longest side scaled to this.
+    ocr_render_max_side_px: int = Field(default=2200, gt=0)
+    ocr_languages: str = "eng"
+    # Audio/video transcription needs the optional `transcripts` extra
+    # (faster-whisper) as well as this flag; off by default.
+    transcripts_enabled: bool = False
+    transcription_model: str = "base"
+    transcription_cache_dir: str = "data/models"
+
     # --- candidate CV -------------------------------------------------------------
     default_cv_path: str = "data/candidate/default_cv.json"
     load_default_cv_on_startup: bool = True

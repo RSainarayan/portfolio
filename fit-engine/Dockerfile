@@ -8,6 +8,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv
 
+# OCR: tesseract (pytesseract drives it) and poppler's pdftoppm (pdf2image renders scanned PDF pages).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
+
 # Fully pinned dependency set (direct + transitive) first, for layer caching.
 COPY requirements.lock requirements-build.lock ./
 RUN pip install -r requirements.lock \

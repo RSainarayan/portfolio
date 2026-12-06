@@ -3,6 +3,6 @@
 The worker imports this package at startup, which loads every built-in extractor.
 """
 
-from app.ingestion.extractors import text_doc
+from app.ingestion.extractors import media, text_doc
 
-__all__ = ["text_doc"]
+__all__ = ["media", "text_doc"]
