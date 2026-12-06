@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { FitChecklist } from "./FitChecklist";
+import { FitChecklist, evidenceLabel } from "./FitChecklist";
 import type { FitItem } from "@/lib/chatProtocol";
 
 const items: FitItem[] = [
@@ -23,11 +23,13 @@ describe("FitChecklist", () => {
     expect(rows[2]).toHaveTextContent("✗");
   });
 
-  it("shows an evidence label per cited fact, falling back to the id", () => {
-    render(<FitChecklist items={items} />);
-    expect(screen.getByText("fact-skills-1")).toBeInTheDocument();
-    expect(screen.getByText("fact-ai-work-1")).toBeInTheDocument();
-    expect(screen.getByText("fact-skills-5")).toBeInTheDocument();
+  it("shows a readable label per cited fact, never its id, and falls back to the id for unknown passages", () => {
+    render(<FitChecklist items={[...items, { requirement: "X", status: "partial", evidence: ["no-such-passage"] }]} />);
+    expect(screen.getByText("Skills — Agentic AI")).toBeInTheDocument();
+    expect(screen.getByText("Skills — Cloud and DevOps")).toBeInTheDocument();
+    expect(screen.queryByText(/fact-skills-1/)).toBeNull();
+    expect(screen.getByText("no-such-passage")).toBeInTheDocument();
+    expect(evidenceLabel("fact-ai-work-1").length).toBeLessThanOrEqual(40);
   });
 
   it("renders nothing for an empty list", () => {

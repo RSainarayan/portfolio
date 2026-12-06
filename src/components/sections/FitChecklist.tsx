@@ -1,4 +1,5 @@
 import type { FitItem, FitStatus } from "@/lib/chatProtocol";
+import { buildCorpus } from "@/lib/corpus";
 
 const STATUS: Record<FitStatus, { mark: string; label: string }> = {
   matched: { mark: "✓", label: "matched" },
@@ -6,8 +7,15 @@ const STATUS: Record<FitStatus, { mark: string; label: string }> = {
   none: { mark: "✗", label: "no evidence on the site" },
 };
 
-/** The corpus passages carry no short label, so the passage id is the label. */
-const evidenceLabel = (id: string) => id;
+let byId: Map<string, string> | null = null;
+/** Short readable label: the passage text before its first ":" (at most 40 characters); the id if unknown. */
+export function evidenceLabel(id: string): string {
+  byId ??= new Map(buildCorpus().map((p) => [p.id, p.text]));
+  const text = byId.get(id);
+  if (!text) return id;
+  const head = text.split(":")[0].trim();
+  return head.length > 40 ? `${head.slice(0, 39).trimEnd()}…` : head;
+}
 
 /** One row per requirement from the job description. Plain text only. */
 export function FitChecklist({ items }: { items: FitItem[] }) {

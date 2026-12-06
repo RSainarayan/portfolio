@@ -121,7 +121,9 @@ test("attaching a text PDF shows a chip, loads the pdf.js worker under the base 
   await expect(log.getByText("LangGraph agents")).toBeVisible();
   await expect(log.getByText("no evidence on the site")).toBeVisible();
   await expect(log.getByText("partly matched")).toBeVisible();
-  expect(JSON.parse(body).attachment.name).toBe("text.pdf");
+  const sent = JSON.parse(body).attachment;
+  expect(sent.name).toBe("text.pdf");
+  expect(sent.text.trim().length).toBeGreaterThan(0);
 
   // The file stays attached after clearing the chat.
   await page.getByRole("button", { name: "Clear chat" }).click();
@@ -146,6 +148,8 @@ test("a failed fit request shows the fit fallback copy", async ({ page }) => {
   await expect(log.getByText(FIT_FALLBACK)).toBeVisible();
   await expect(log.getByText("Scripted answer (AI unavailable)")).toBeVisible();
   await expect(log.getByRole("link", { name: /LinkedIn/ })).toBeVisible();
+  await expect(log.getByRole("heading")).toHaveCount(0);
+  await expect(log.getByText(/Experience —|Skills —/)).toHaveCount(0);
 });
 
 for (const scheme of ["dark", "light"] as const) {

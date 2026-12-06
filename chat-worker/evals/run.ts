@@ -36,7 +36,7 @@ export function mockRunner(c: EvalCase): ModelRunner {
       for (const w of c.expectFit ?? []) {
         // The ideal report: matched items cite a retrieved expected passage, others cite nothing.
         const ev = w.status === "none" ? [] : ids.slice(0, 1);
-        fitItems.push({ requirement: w.requirement.replace(/\\b/g, ""), status: ev.length ? w.status : "none", evidence: ev });
+        fitItems.push({ requirement: w.label, status: ev.length ? w.status : "none", evidence: ev });
       }
       if (fitItems.length) sink.tool("report_fit", { items: fitItems });
       if (c.expectTool) sink.tool(c.expectTool.name, c.expectTool.input ?? {});

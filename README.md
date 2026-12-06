@@ -112,7 +112,7 @@ package, tests and CI job) and the browser client in `src/lib/chatClient.ts`.
   the corpus or a model. The worker stores no questions or answers and logs no question or answer text (only
   status and elapsed milliseconds). Answers render as plain text, never HTML. For Anthropic and
   Google data handling, see their published terms.
-- **Evals.** `chat-worker/evals/` has about 40 cases (CV facts, out-of-scope declines, injection attempts, tool
+- **Evals.** `chat-worker/evals/` has over 40 cases (CV facts, out-of-scope declines, injection attempts, tool
   use, plus five job-description fit cases with synthetic fixtures in `chat-worker/evals/fixtures/`). `npm run eval -- --dry` is offline and runs inside the worker tests, but it does NOT test grounding or
   injection resistance: its mock answers from each case's own expectations, so it only checks the harness, the checker
   and retrieval recall. Live grounding result: pending (owner-gated, needs API keys). A green CI is not a grounding pass.

@@ -2,7 +2,6 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatHero } from "./ChatHero";
-import { fromPasted } from "@/lib/extractText";
 import type { ChatEvent, FitItem } from "@/lib/chatProtocol";
 
 const lines = (events: ChatEvent[]) => events.map((e) => JSON.stringify(e) + "\n").join("");
@@ -33,7 +32,6 @@ async function paste(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Job description text"), "We need a dev");
   await user.click(screen.getByRole("button", { name: "Use this text" }));
   await screen.findByText(/Pasted job description/);
-  expect(fromPasted).toBeDefined();
 }
 
 describe("ChatHero fit check", () => {
